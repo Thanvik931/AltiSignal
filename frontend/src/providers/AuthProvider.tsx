@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   clearAuthFlagCookie,
   fetchProfile,
+  hasAuthFlagCookie,
   login as loginRequest,
   logoutSession,
   setAuthFlagCookie,
@@ -70,6 +71,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
 
     async function hydrateAuth() {
+      if (!hasAuthFlagCookie()) {
+        if (active) {
+          setUser(null);
+          setIsLoading(false);
+        }
+        return;
+      }
+
       try {
         const profile = await fetchProfile();
         if (active) {

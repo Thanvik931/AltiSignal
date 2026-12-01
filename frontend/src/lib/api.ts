@@ -40,6 +40,13 @@ export function getBaseUrl(): string {
   return configured.replace(/\/+$/, "");
 }
 
+export function hasAuthFlagCookie(): boolean {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  return document.cookie.split(";").some((part) => part.trim().startsWith(`${AUTH_FLAG_COOKIE}=1`));
+}
+
 export function setAuthFlagCookie(): void {
   if (typeof document === "undefined") {
     return;
