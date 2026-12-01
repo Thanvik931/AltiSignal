@@ -141,3 +141,38 @@ class KnowledgeChunk(models.Model):
 
     def __str__(self):
         return f"KnowledgeChunk({self.doc_id}: {self.title})"
+
+
+class DroneSession(models.Model):
+    """
+    Live drone flight session pairing the Laptop Map (/map) with the
+    dedicated Mobile Controller (/controller) via a short-lived signed token.
+    """
+    session_id = models.CharField(max_length=24, unique=True, db_index=True)
+    owner = models.ForeignKey(
+        "accounts.Contributor",
+        on_delete=models.CASCADE,
+        related_name="drone_sessions",
+    )
+    pair_token_hash = models.CharField(max_length=64)
+    lat = models.FloatField()
+    lng = models.FloatField()
+    home_lat = models.FloatField()
+    home_lng = models.FloatField()
+    alt_m = models.FloatField(default=30.0)
+    speed_mps = models.FloatField(default=0.0)
+    heading_deg = models.FloatField(default=0.0)
+    battery_pct = models.FloatField(default=98.0)
+    rsrp_dbm = models.FloatField(default=-78.0)
+    airspace_status = models.CharField(max_length=16, default="ok")
+    zone_name = models.CharField(max_length=200, blank=True)
+    phase = models.CharField(max_length=16, default="airborne")
+    expires_at = models.DateTimeField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "drone_sessions"
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"DroneSession({self.session_id}, phase={self.phase})"

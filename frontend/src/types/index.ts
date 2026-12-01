@@ -168,3 +168,20 @@ export interface RagAskResponse {
     verdict: string | null;
   };
 }
+
+export interface DroneLiveState {
+  session_id: string;
+  lat: number;
+  lng: number;
+  home_lat: number;
+  home_lng: number;
+  alt_m: number;
+  speed_mps: number;
+  heading_deg: number;
+  battery_pct: number;
+  rsrp_dbm: number;
+  airspace_status: "ok" | "warning" | "breach";
+  zone_name: string;
+  phase: "airborne" | "returning" | "landed";
+  pair_token?: string;
+}

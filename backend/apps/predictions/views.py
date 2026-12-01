@@ -4,17 +4,24 @@ FR-9: POST /route-risk — GeoJSON LineString + altitude → risk per segment.
 """
 import time
 import json
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from django.contrib.gis.geos import GEOSGeometry
+from django.utils import timezone
 
 from .serializers import RouteRiskRequestSerializer, RouteRiskResponseSerializer
 from .services import compute_route_risk, compute_mission_brief
 from .rag import answer_flight_question
-from apps.cells.models import RouteQuery
+from .drone_live import (
+    apply_stick_command,
+    create_drone_session,
+    hash_pair_token,
+    serialize_drone_session,
+)
+from apps.cells.models import DroneSession, RouteQuery
 
 
 class RouteRiskView(APIView):
@@ -114,4 +121,71 @@ class RagCopilotView(APIView):
             airspace_hits=request.data.get("airspace_hits") or [],
         )
         return Response(result, status=status.HTTP_200_OK)
+
+
+def _authorize_drone_session(request, session_id: str):
+    """Allow either the owning authenticated user OR a valid short-lived X-Pair-Token."""
+    session = DroneSession.objects.filter(session_id=session_id).first()
+    if not session:
+        return None, Response({"detail": "Drone session not found"}, status=status.HTTP_404_NOT_FOUND)
+    if session.expires_at < timezone.now():
+        return None, Response({"detail": "Pairing link expired"}, status=status.HTTP_401_UNAUTHORIZED)
+
+    pair_token = request.headers.get("X-Pair-Token") or request.query_params.get("pair") or ""
+    if pair_token and hash_pair_token(pair_token) == session.pair_token_hash:
+        return session, None
+
+    if request.user and request.user.is_authenticated and session.owner_id == request.user.id:
+        return session, None
+
+    return None, Response({"detail": "Invalid pairing token"}, status=status.HTTP_401_UNAUTHORIZED)
+
+
+class DroneSessionCreateView(APIView):
+    """POST /api/v1/predictions/drone/session/ — Laptop creates a mobile-paired drone session."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            lat = float(request.data.get("lat", 17.385))
+            lng = float(request.data.get("lng", 78.4867))
+            alt_m = float(request.data.get("alt_m", 30.0))
+        except (TypeError, ValueError):
+            return Response({"detail": "Invalid coordinates"}, status=status.HTTP_400_BAD_REQUEST)
+
+        session, raw_token = create_drone_session(request.user, lat=lat, lng=lng, alt_m=alt_m)
+        data = serialize_drone_session(session)
+        data["pair_token"] = raw_token
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class DroneControlView(APIView):
+    """POST /api/v1/predictions/drone/<session_id>/control/ — Mobile controller sends stick vectors."""
+    permission_classes = [AllowAny]
+
+    def post(self, request, session_id: str):
+        session, err = _authorize_drone_session(request, session_id)
+        if err:
+            return err
+
+        updated = apply_stick_command(
+            session,
+            fwd=request.data.get("fwd", 0.0),
+            right=request.data.get("right", 0.0),
+            yaw=request.data.get("yaw", 0.0),
+            climb=request.data.get("climb", 0.0),
+            action=request.data.get("action"),
+        )
+        return Response(serialize_drone_session(updated), status=status.HTTP_200_OK)
+
+
+class DroneLiveView(APIView):
+    """GET /api/v1/predictions/drone/<session_id>/live/ — Live telemetry for Laptop & Mobile."""
+    permission_classes = [AllowAny]
+
+    def get(self, request, session_id: str):
+        session, err = _authorize_drone_session(request, session_id)
+        if err:
+            return err
+        return Response(serialize_drone_session(session), status=status.HTTP_200_OK)
 

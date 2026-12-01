@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import maplibregl from "maplibre-gl";
-import type { AltitudeBand, CellStatFeature } from "@/types";
+import QRCode from "qrcode";
+import { createDroneSession, fetchDroneLive } from "@/lib/api";
+import type { AltitudeBand, CellStatFeature, DroneLiveState } from "@/types";
 
 interface DroneSimulatorProps {
   map: maplibregl.Map | null;
@@ -13,221 +16,167 @@ interface DroneSimulatorProps {
 }
 
 /**
- * Simulated Drone Flight Demo with kinematics (heading, speed, battery drain),
- * Return-to-Home (RTH), and real-time RF + altitude status.
+ * Laptop Live Drone Tracker & Mobile QR Pairing Panel.
+ * Creates a backend DroneSession, generates a scannable QR code for
+ * the phone (/controller), and tracks the phone-steered drone live on the map.
  */
 export function DroneSimulator({
   map,
   isActive,
   altitudeBand,
-  cellFeatures,
   onClose,
 }: DroneSimulatorProps) {
   const markerRef = useRef<maplibregl.Marker | null>(null);
-  const homeRef = useRef<{ lng: number; lat: number } | null>(null);
-  const [isFlying, setIsFlying] = useState(true);
-  const [pos, setPos] = useState<{ lng: number; lat: number } | null>(null);
-  const [batteryPct, setBatteryPct] = useState<number>(96.0);
-  const [headingDeg, setHeadingDeg] = useState<number>(0);
-  const angleRef = useRef(0);
+  const [session, setSession] = useState<DroneLiveState | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [controllerUrl, setControllerUrl] = useState<string>("");
+  const [copied, setCopied] = useState(false);
 
+  // Create live drone session & QR code when opened
   useEffect(() => {
     if (!isActive || !map) {
       markerRef.current?.remove();
       markerRef.current = null;
-      homeRef.current = null;
-      setPos(null);
+      setSession(null);
+      setQrDataUrl(null);
       return;
     }
 
+    let cancelled = false;
     const center = map.getCenter();
-    const initial = { lng: center.lng, lat: center.lat };
-    homeRef.current = initial;
-    setPos(initial);
-    setBatteryPct(96.0);
 
-    const el = document.createElement("div");
-    el.className =
-      "flex h-9 w-9 items-center justify-center rounded-full border-2 border-signalCyan bg-darkBg/95 text-signalCyan shadow-[0_0_18px_rgba(0,229,255,0.65)]";
-    el.innerHTML =
-      '<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5"/><path d="M5 5l4 4m6 0l4-4M5 19l4-4m6 0l4 4"/></svg>';
+    void (async () => {
+      try {
+        const created = await createDroneSession(center.lat, center.lng, Number(altitudeBand));
+        if (cancelled) return;
+        setSession(created);
 
-    const marker = new maplibregl.Marker({ element: el })
-      .setLngLat([initial.lng, initial.lat])
-      .addTo(map);
-    markerRef.current = marker;
+        const el = document.createElement("div");
+        el.className =
+          "flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#1f4e79] bg-[#14171a] text-sky-400";
+        el.innerHTML =
+          '<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5"/><path d="M5 5l4 4m6 0l4-4M5 19l4-4m6 0l4 4"/></svg>';
+
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([created.lng, created.lat])
+          .addTo(map);
+        markerRef.current = marker;
+
+        const origin = window.location.origin;
+        const url = `${origin}/controller?session=${encodeURIComponent(
+          created.session_id
+        )}&pair=${encodeURIComponent(created.pair_token ?? "")}`;
+        setControllerUrl(url);
+
+        const qr = await QRCode.toDataURL(url, { width: 148, margin: 1 });
+        if (!cancelled) setQrDataUrl(qr);
+      } catch {
+        // Session creation failed
+      }
+    })();
 
     return () => {
-      marker.remove();
+      cancelled = true;
+      markerRef.current?.remove();
       markerRef.current = null;
     };
-  }, [isActive, map]);
+  }, [isActive, map, altitudeBand]);
 
-  // Kinematics tick: 250ms loop with ~1.5%/min battery drain
+  // Poll live telemetry from backend so mobile stick inputs move the drone on the laptop map
   useEffect(() => {
-    if (!isActive || !isFlying || !map || !markerRef.current) return;
+    if (!isActive || !session?.session_id) return;
+    let active = true;
 
     const timer = window.setInterval(() => {
-      angleRef.current += 0.08;
-      const c = homeRef.current ?? map.getCenter();
-      const radius = 0.004;
-      const nextLng = c.lng + Math.cos(angleRef.current) * radius;
-      const nextLat = c.lat + Math.sin(angleRef.current) * radius * 0.75;
-      const deg = Math.round(((angleRef.current * 180) / Math.PI + 90) % 360);
+      void fetchDroneLive(session.session_id, session.pair_token)
+        .then((next) => {
+          if (!active) return;
+          setSession((prev) => (prev ? { ...next, pair_token: prev.pair_token } : next));
+          markerRef.current?.setLngLat([next.lng, next.lat]);
+        })
+        .catch(() => {});
+    }, 300);
 
-      markerRef.current?.setLngLat([nextLng, nextLat]);
-      setPos({ lng: nextLng, lat: nextLat });
-      setHeadingDeg(deg);
-      setBatteryPct((b) => Math.max(5.0, +(b - 0.00625).toFixed(2)));
-    }, 250);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [isActive, session?.session_id, session?.pair_token]);
 
-    return () => window.clearInterval(timer);
-  }, [isActive, isFlying, map]);
+  if (!isActive) return null;
 
-  function nudge(dlng: number, dlat: number, deg: number) {
-    if (!pos || !markerRef.current) return;
-    setIsFlying(false);
-    const next = { lng: pos.lng + dlng, lat: pos.lat + dlat };
-    markerRef.current.setLngLat([next.lng, next.lat]);
-    setPos(next);
-    setHeadingDeg(deg);
-    setBatteryPct((b) => Math.max(5.0, +(b - 0.05).toFixed(2)));
-    map?.panTo([next.lng, next.lat], { duration: 250 });
-  }
-
-  function returnHome() {
-    if (!homeRef.current || !markerRef.current) return;
-    setIsFlying(false);
-    markerRef.current.setLngLat([homeRef.current.lng, homeRef.current.lat]);
-    setPos(homeRef.current);
-    map?.panTo([homeRef.current.lng, homeRef.current.lat], { duration: 400 });
-  }
-
-  if (!isActive || !pos) return null;
-
-  let estRsrp = -78 - (Number(altitudeBand) / 120) * 28;
-  if (cellFeatures.length > 0) {
-    let bestDist = Infinity;
-    for (const f of cellFeatures) {
-      if (!f.geometry || f.properties.mean_rsrp === null) continue;
-      const [cx, cy] = f.geometry.coordinates;
-      const d = Math.hypot(cx - pos.lng, cy - pos.lat);
-      if (d < bestDist) {
-        bestDist = d;
-        estRsrp = f.properties.mean_rsrp;
-      }
-    }
-  }
-
-  const linkHealthy = estRsrp > -105;
+  const statusBadge =
+    session?.airspace_status === "breach"
+      ? "border-[#b3261e] text-[#b3261e] dark:text-rose-300"
+      : session?.airspace_status === "warning"
+        ? "border-[#a15c00] text-[#a15c00] dark:text-amber-300"
+        : "border-[#1a7f37] text-[#1a7f37] dark:text-emerald-300";
 
   return (
     <div
       data-testid="drone-simulator"
-      className="glass-panel pointer-events-auto fixed bottom-24 left-1/2 z-20 w-[min(94vw,27rem)] -translate-x-1/2 rounded-2xl p-3.5 md:bottom-5"
+      className="glass-panel pointer-events-auto fixed bottom-24 left-1/2 z-20 w-[min(94vw,29rem)] -translate-x-1/2 rounded-[10px] p-4 md:bottom-5"
     >
-      <div className="flex items-center justify-between border-b border-slate-300/20 pb-2 dark:border-darkBorder">
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-signalCyan" />
-          <span className="text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-signalCyan">
-            Simulated Drone ({isFlying ? "11.2 m/s" : "Hover"})
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-            HDG {headingDeg}° · {batteryPct.toFixed(0)}%
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-2 py-0.5 text-xs text-slate-400 hover:text-slate-100"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-lg bg-slate-900/10 p-2 dark:bg-darkBg/80">
-          <p className="text-[10px] uppercase text-slate-500 dark:text-slate-400">Altitude</p>
-          <p className="font-mono text-sm font-bold text-cyan-600 dark:text-signalCyan">
-            {altitudeBand}m
+      <div className="flex items-center justify-between border-b border-slate-300/40 pb-2 dark:border-[#2c323a]">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider">
+            Phone-Paired Drone ({session?.session_id ?? "Starting..."})
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Scan QR on mobile to steer · Laptop tracks live
           </p>
         </div>
-        <div className="rounded-lg bg-slate-900/10 p-2 dark:bg-darkBg/80">
-          <p className="text-[10px] uppercase text-slate-500 dark:text-slate-400">Est. RSRP</p>
-          <p
-            className={`font-mono text-sm font-bold ${
-              linkHealthy
-                ? "text-emerald-600 dark:text-signalGreen"
-                : "text-rose-600 dark:text-signalRed"
-            }`}
-          >
-            {estRsrp.toFixed(0)} dBm
-          </p>
-        </div>
-        <div className="rounded-lg bg-slate-900/10 p-2 dark:bg-darkBg/80">
-          <p className="text-[10px] uppercase text-slate-500 dark:text-slate-400">Link Status</p>
-          <p
-            className={`font-mono text-sm font-bold ${
-              linkHealthy
-                ? "text-emerald-600 dark:text-signalGreen"
-                : "text-rose-600 dark:text-signalRed"
-            }`}
-          >
-            {linkHealthy ? "OK" : "WEAK"}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-2.5 flex items-center justify-between gap-1.5">
         <button
           type="button"
-          onClick={() => setIsFlying((prev) => !prev)}
-          className="min-h-[36px] flex-1 rounded-lg bg-signalCyan px-2.5 text-xs font-semibold text-darkBg hover:bg-cyan-300"
+          onClick={onClose}
+          className="rounded-[6px] border border-slate-300/60 px-2.5 py-1 text-xs dark:border-[#2c323a]"
         >
-          {isFlying ? "Pause" : "Orbit"}
+          Close
         </button>
-        <button
-          type="button"
-          onClick={returnHome}
-          className="min-h-[36px] rounded-lg border border-slate-300/60 px-2.5 text-xs font-semibold text-slate-700 dark:border-darkBorder dark:text-slate-200"
-        >
-          RTH
-        </button>
-        <div className="flex items-center gap-1" aria-label="Manual drone steering">
-          <button
-            type="button"
-            onClick={() => nudge(-0.002, 0, 270)}
-            className="h-9 w-8 rounded-lg border border-slate-300/40 text-xs font-bold dark:border-darkBorder"
-            title="Fly West"
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            onClick={() => nudge(0, 0.002, 0)}
-            className="h-9 w-8 rounded-lg border border-slate-300/40 text-xs font-bold dark:border-darkBorder"
-            title="Fly North"
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            onClick={() => nudge(0, -0.002, 180)}
-            className="h-9 w-8 rounded-lg border border-slate-300/40 text-xs font-bold dark:border-darkBorder"
-            title="Fly South"
-          >
-            ↓
-          </button>
-          <button
-            type="button"
-            onClick={() => nudge(0.002, 0, 90)}
-            className="h-9 w-8 rounded-lg border border-slate-300/40 text-xs font-bold dark:border-darkBorder"
-            title="Fly East"
-          >
-            →
-          </button>
+      </div>
+
+      <div className="mt-3 flex items-center gap-3">
+        {qrDataUrl && (
+          <Image
+            src={qrDataUrl}
+            alt="Scan with phone to open Mobile Drone Controller"
+            width={112}
+            height={112}
+            unoptimized
+            className="h-28 w-28 shrink-0 rounded-[6px] border border-[#cfcac0] bg-white p-1"
+          />
+        )}
+
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="grid grid-cols-2 gap-1.5 text-center">
+            <div className="rounded-[6px] border border-slate-300/40 p-1.5 dark:border-[#2c323a]">
+              <p className="font-mono text-sm font-bold">{Math.round(session?.alt_m ?? 0)}m</p>
+              <p className="text-[10px] uppercase text-slate-500">Alt</p>
+            </div>
+            <div className="rounded-[6px] border border-slate-300/40 p-1.5 dark:border-[#2c323a]">
+              <p className="font-mono text-sm font-bold">{Math.round(session?.rsrp_dbm ?? -80)} dBm</p>
+              <p className="text-[10px] uppercase text-slate-500">RF</p>
+            </div>
+          </div>
+
+          <div className={`rounded-[6px] border px-2 py-1 text-center text-[11px] font-semibold ${statusBadge}`}>
+            {session?.airspace_status?.toUpperCase() ?? "OK"}{" "}
+            {session?.zone_name ? `· ${session.zone_name}` : ""}
+          </div>
+
+          {controllerUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(controllerUrl);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+              className="w-full rounded-[6px] border border-slate-300/60 px-2 py-1 text-[11px] font-medium dark:border-[#2c323a]"
+            >
+              {copied ? "Copied Controller Link" : "Copy Mobile Controller Link"}
+            </button>
+          )}
         </div>
       </div>
     </div>

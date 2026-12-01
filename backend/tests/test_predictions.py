@@ -123,3 +123,30 @@ def test_rag_ask_returns_grounded_citations(auth_client):
     assert len(response.data["citations"]) >= 1
     assert response.data["citations"][0]["doc_id"]
     assert response.data["live_context"]["altitude_band"] == "90"
+
+
+@pytest.mark.django_db
+def test_mobile_drone_session_and_control(auth_client, api_client):
+    create_res = auth_client.post(
+        "/api/v1/predictions/drone/session/",
+        {"lat": 17.44, "lng": 78.35, "alt_m": 30.0},
+        format="json",
+    )
+    assert create_res.status_code == 201
+    sid = create_res.data["session_id"]
+    pair_token = create_res.data["pair_token"]
+
+    # Mobile controller moves drone forward & climbs without JWT login (pair token only)
+    ctrl_res = api_client.post(
+        f"/api/v1/predictions/drone/{sid}/control/",
+        {"fwd": 1.0, "climb": 1.0},
+        format="json",
+        HTTP_X_PAIR_TOKEN=pair_token,
+    )
+    assert ctrl_res.status_code == 200
+    assert ctrl_res.data["alt_m"] > 30.0
+    assert ctrl_res.data["lat"] > 17.44
+
+    live_res = api_client.get(f"/api/v1/predictions/drone/{sid}/live/?pair={pair_token}")
+    assert live_res.status_code == 200
+    assert live_res.data["session_id"] == sid

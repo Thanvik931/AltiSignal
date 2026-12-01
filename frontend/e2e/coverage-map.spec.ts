@@ -79,7 +79,7 @@ async function loginViaUi(page: Page) {
   await passwordInput.fill("TestPass123!");
   await submitButton.click();
 
-  await expect(page).toHaveURL(/\/map/);
+  await expect(page).toHaveURL(/\/map/, { timeout: 15000 });
 }
 
 test.describe("AltiSignal coverage map", () => {

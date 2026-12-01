@@ -2,6 +2,7 @@ import type {
   AltitudeBand,
   CellStatsResponse,
   ContributorProfile,
+  DroneLiveState,
   GapCell,
   GeoJSONLineString,
   MapBounds,
@@ -257,5 +258,40 @@ export async function askFlightCopilot(payload: {
   return apiFetch<RagAskResponse>("/api/v1/predictions/rag-ask/", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export async function createDroneSession(
+  lat: number,
+  lng: number,
+  alt_m: number
+): Promise<DroneLiveState> {
+  return apiFetch<DroneLiveState>("/api/v1/predictions/drone/session/", {
+    method: "POST",
+    body: JSON.stringify({ lat, lng, alt_m }),
+  });
+}
+
+export async function fetchDroneLive(
+  sessionId: string,
+  pairToken?: string
+): Promise<DroneLiveState> {
+  const qs = pairToken ? `?pair=${encodeURIComponent(pairToken)}` : "";
+  return apiFetch<DroneLiveState>(`/api/v1/predictions/drone/${sessionId}/live/${qs}`, {
+    method: "GET",
+    skipRefresh: true,
+  });
+}
+
+export async function sendDroneControl(
+  sessionId: string,
+  pairToken: string,
+  cmd: { fwd?: number; right?: number; yaw?: number; climb?: number; action?: "home" | "land" }
+): Promise<DroneLiveState> {
+  return apiFetch<DroneLiveState>(`/api/v1/predictions/drone/${sessionId}/control/`, {
+    method: "POST",
+    headers: { "X-Pair-Token": pairToken },
+    body: JSON.stringify(cmd),
+    skipRefresh: true,
   });
 }

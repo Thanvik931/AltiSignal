@@ -6,25 +6,23 @@
 
 :root {
   color-scheme: dark;
-  accent-color: #00e5ff;
-  --bg-primary: #0a0e14;
-  --text-primary: #f1f5f9;
-  --glass-bg: rgba(18, 24, 32, 0.88);
-  --glass-border: rgba(43, 56, 72, 0.85);
-  --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-  --scrollbar-thumb: #526882;
-  --scrollbar-track: #121820;
+  accent-color: #1f4e79;
+  --bg-primary: #14171a;
+  --text-primary: #e6edf3;
+  --glass-bg: rgba(27, 31, 35, 0.92);
+  --glass-border: #2c323a;
+  --scrollbar-thumb: #4b5563;
+  --scrollbar-track: #14171a;
 }
 
 html.light {
   color-scheme: light;
-  --bg-primary: #f8fafc;
-  --text-primary: #0f172a;
-  --glass-bg: rgba(255, 255, 255, 0.9);
-  --glass-border: rgba(203, 213, 225, 0.95);
-  --glass-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
-  --scrollbar-thumb: #94a3b8;
-  --scrollbar-track: #f1f5f9;
+  --bg-primary: #f4f2ee;
+  --text-primary: #1b1f24;
+  --glass-bg: rgba(250, 249, 246, 0.94);
+  --glass-border: #cfcac0;
+  --scrollbar-thumb: #9ca3af;
+  --scrollbar-track: #f4f2ee;
 }
 
 html,
@@ -35,7 +33,6 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 .scroller,
@@ -45,16 +42,15 @@ body {
 }
 
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid #00e5ff;
+  outline: 2px solid #0ea5e9;
   outline-offset: 2px;
 }
 
 .glass-panel {
   background: var(--glass-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
 }
 
 .route-table-wrapper {
@@ -74,20 +70,21 @@ body {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background: #121820;
+  background: #1b1f23;
 }
 
 html.light .route-table thead {
-  background: #f1f5f9;
+  background: #f4f2ee;
 }
 
 .maplibregl-ctrl-group {
   background: var(--glass-bg) !important;
   border: 1px solid var(--glass-border) !important;
+  box-shadow: none !important;
 }
 
 html:not(.light) .maplibregl-ctrl-group button span.maplibregl-ctrl-icon {
-  filter: invert(0.92);
+  filter: invert(0.9);
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
