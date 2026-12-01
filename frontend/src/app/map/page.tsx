@@ -16,7 +16,8 @@ import type { AltitudeBand, RouteRiskResponse } from "@/types";
 
 export default function MapPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, userLocation, locationPermission, requestLocation } =
+    useAuth();
 
   const [altitudeBand, setAltitudeBand] = useState<AltitudeBand>("60");
   const { mapBounds, setMapBounds } = useMapBounds();
@@ -27,8 +28,10 @@ export default function MapPage() {
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       router.replace("/login");
+    } else if (!isLoading && isAuthenticated && locationPermission === "idle") {
+      requestLocation();
     }
-  }, [isAuthenticated, isLoading, router]);
+  }, [isAuthenticated, isLoading, locationPermission, requestLocation, router]);
 
   const cellStatsQuery = useCellStats(mapBounds, altitudeBand, isAuthenticated);
   const gapCellsQuery = useGapCells(mapBounds, altitudeBand, isAuthenticated && showGapLayer);
@@ -68,6 +71,8 @@ export default function MapPage() {
         showRouteMode={showRouteMode}
         altitudeBand={altitudeBand}
         routeRiskResult={routeRiskResult}
+        userLocation={userLocation}
+        onRequestLocation={requestLocation}
         onBoundsChange={setMapBounds}
         onRouteRiskResult={setRouteRiskResult}
         onExitRouteMode={() => setShowRouteMode(false)}

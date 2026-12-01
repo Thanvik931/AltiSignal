@@ -56,7 +56,10 @@ class MainActivity : ComponentActivity() {
                     LoginScreen(
                         sessionManager = sessionManager,
                         apiClient = app.networkClient.createApi(),
-                        onLoginSuccess = { isLoggedIn = true }
+                        onLoginSuccess = {
+                            isLoggedIn = true
+                            checkAndRequestPermissions()
+                        }
                     )
                 }
             }

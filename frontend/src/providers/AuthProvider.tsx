@@ -18,11 +18,19 @@ interface JwtPayload {
   user_id?: number | string;
 }
 
+export interface UserLocation {
+  lat: number;
+  lng: number;
+}
+
 export interface AuthContextValue {
   token: TokenResponse | null;
   user: ContributorProfile | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  userLocation: UserLocation | null;
+  locationPermission: "idle" | "granted" | "denied";
+  requestLocation: () => void;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
 }
@@ -47,11 +55,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<TokenResponse | null>(null);
   const [user, setUser] = useState<ContributorProfile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [locationPermission, setLocationPermission] = useState<"idle" | "granted" | "denied">("idle");
+
+  const requestLocation = useCallback(() => {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      setLocationPermission("denied");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        });
+        setLocationPermission("granted");
+      },
+      () => {
+        setLocationPermission("denied");
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+    );
+  }, []);
 
   const logout = useCallback(() => {
     clearStoredTokens();
     setToken(null);
     setUser(null);
+    setUserLocation(null);
+    setLocationPermission("idle");
     queryClient.clear();
   }, [queryClient]);
 
@@ -135,13 +167,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const profile = await fetchProfile();
       setUser(profile);
+      requestLocation();
     } catch (error) {
       clearStoredTokens();
       setToken(null);
       setUser(null);
       throw error;
     }
-  }, []);
+  }, [requestLocation]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -149,10 +182,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       isAuthenticated: Boolean(token && user),
       isLoading,
+      userLocation,
+      locationPermission,
+      requestLocation,
       login,
       logout,
     }),
-    [token, user, isLoading, login, logout]
+    [token, user, isLoading, userLocation, locationPermission, requestLocation, login, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

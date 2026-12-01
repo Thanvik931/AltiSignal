@@ -1,6 +1,7 @@
 """
 Auth views: register, profile, stats.
 """
+from django.db import IntegrityError, transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -14,6 +15,7 @@ from apps.measurements.models import Measurement
 class RegisterView(APIView):
     """POST /api/v1/auth/register/"""
     permission_classes = [AllowAny]
+    throttle_scope = "register"
 
     @extend_schema(
         request=RegisterSerializer,
@@ -23,7 +25,14 @@ class RegisterView(APIView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
+        try:
+            with transaction.atomic():
+                user = serializer.save()
+        except IntegrityError:
+            return Response(
+                {"detail": "Username or email is already registered."},
+                status=status.HTTP_409_CONFLICT,
+            )
         return Response(
             ContributorProfileSerializer(user).data,
             status=status.HTTP_201_CREATED,
