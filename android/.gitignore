@@ -1,0 +1,53 @@
+# Built application files
+*.apk
+*.aar
+*.ap_
+*.aab
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+build/
+
+# Gradle files
+.gradle/
+local.properties
+*.log
+
+# Android Studio metadata
+.idea/
+*.iml
+.DS_Store
+
+# Signing keystores & credentials
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+signing.properties
+keystore.properties
+google-services.json
+
+# Local configuration
+local.properties
+gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# NDK
+obj/
+
+# IntelliJ
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Schemas exported by Room
+app/schemas/

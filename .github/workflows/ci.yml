@@ -1,69 +1,94 @@
-name: CI
+name: AltiSignal CI
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [main, master]
   pull_request:
-    branches: [ master, main ]
+    branches: [main, master]
 
 jobs:
-  test:
+  backend:
     runs-on: ubuntu-latest
-
     services:
       postgres:
         image: postgis/postgis:16-3.4
         env:
-          POSTGRES_DB: altisignal_test
-          POSTGRES_USER: altisignal
-          POSTGRES_PASSWORD: altisignal_dev
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_altisignal
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=5
       redis:
         image: redis:7-alpine
-        ports:
-          - 6379:6379
-
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgis://test:test@localhost:5432/test_altisignal
+      SECRET_KEY: ci-test-secret-key-not-for-production
+      DEBUG: "true"
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-
-      - name: Install GDAL
+          python-version: "3.11"
+      - name: Install GDAL and spatial libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y gdal-bin libgdal-dev libgeos-dev libproj-dev binutils
-
-      - name: Install dependencies
-        run: |
-          cd backend
-          pip install -r requirements.txt
-
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
       - name: Run migrations
-        env:
-          DATABASE_URL: postgis://altisignal:altisignal_dev@localhost:5432/altisignal_test
-          SECRET_KEY: ci-test-secret-key-not-for-production
-          CELERY_BROKER_URL: redis://localhost:6379/0
-          CELERY_RESULT_BACKEND: redis://localhost:6379/0
-        run: |
-          cd backend
-          python manage.py migrate
+        run: cd backend && python manage.py makemigrations --no-input && python manage.py migrate --no-input
+      - name: Run pytest suite
+        run: cd backend && pytest --tb=short -q
 
-      - name: Run tests
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        run: cd frontend && pnpm install --frozen-lockfile
+      - name: Type-check frontend
+        run: cd frontend && pnpm tsc --noEmit
+      - name: Build Next.js frontend
         env:
-          DATABASE_URL: postgis://altisignal:altisignal_dev@localhost:5432/altisignal_test
-          SECRET_KEY: ci-test-secret-key-not-for-production
-          CELERY_BROKER_URL: redis://localhost:6379/0
-          CELERY_RESULT_BACKEND: redis://localhost:6379/0
-        run: |
-          cd backend
-          pytest --tb=short
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+        run: cd frontend && pnpm build
+
+  e2e:
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        run: cd frontend && pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: cd frontend && pnpm exec playwright install --with-deps chromium
+      - name: Run Playwright E2E tests
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+        run: cd frontend && pnpm exec playwright test
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7

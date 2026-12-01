@@ -1,0 +1,54 @@
+package com.altisignal.agent.data.model
+
+import com.altisignal.agent.data.local.MeasurementEntity
+import com.google.gson.annotations.SerializedName
+
+data class MeasurementUploadDto(
+    val timestamp: String,
+    val longitude: Double,
+    val latitude: Double,
+    val altitude: Double,
+    @SerializedName("altitude_band")
+    val altitudeBand: String,
+    val rsrp: Double,
+    val rsrq: Double?,
+    val sinr: Double?,
+    @SerializedName("cell_id")
+    val cellId: String,
+    val pci: Int?,
+    val band: String,
+    @SerializedName("network_type")
+    val networkType: String,
+    @SerializedName("device_model")
+    val deviceModel: String,
+    val operator: String
+)
+
+data class BatchUploadRequest(
+    val readings: List<MeasurementUploadDto>
+)
+
+data class BatchUploadResponse(
+    val accepted: Int,
+    val rejected: Int,
+    val message: String?
+)
+
+fun MeasurementEntity.toUploadDto(): MeasurementUploadDto {
+    return MeasurementUploadDto(
+        timestamp = timestamp,
+        longitude = longitude,
+        latitude = latitude,
+        altitude = altitude,
+        altitudeBand = altitudeBand,
+        rsrp = rsrp,
+        rsrq = rsrq,
+        sinr = sinr,
+        cellId = cellId,
+        pci = pci,
+        band = band,
+        networkType = networkType,
+        deviceModel = deviceModel,
+        operator = operator
+    )
+}

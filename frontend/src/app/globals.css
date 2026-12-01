@@ -1,0 +1,167 @@
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  accent-color: #00e5ff;
+  --scrollbar-thumb: #526882;
+  --scrollbar-track: #121820;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: #0a0e14;
+  color: #f1f5f9;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Standard scrollbar styling (3:1+ contrast between thumb and track) */
+.scroller,
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .scroller,
+  * {
+    scrollbar-width: auto;
+  }
+
+  .scroller::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scroller::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  .scroller::-webkit-scrollbar-thumb,
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+/* High-contrast keyboard focus indicator */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #00e5ff;
+  outline-offset: 2px;
+}
+
+/* Glass-morphism dark panel utility */
+.glass-panel {
+  background: rgba(18, 24, 32, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(43, 56, 72, 0.85);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Responsive container-aware table wrapper for route segment breakdown */
+.route-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(280px, 42vh);
+  container-type: inline-size;
+}
+
+.route-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.route-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: #121820;
+}
+
+@container (width < 320px) {
+  .route-table,
+  .route-table thead,
+  .route-table tbody,
+  .route-table tr,
+  .route-table th,
+  .route-table td {
+    display: block;
+  }
+
+  .route-table thead {
+    display: none;
+  }
+
+  .route-table tbody tr {
+    margin-block-end: 0.625rem;
+    padding: 0.5rem;
+    border: 1px solid #2b3848;
+    border-radius: 0.5rem;
+    background: rgba(10, 14, 20, 0.6);
+  }
+
+  .route-table tbody th {
+    font-weight: 600;
+    margin-block-end: 0.25rem;
+  }
+
+  .route-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.125rem 0;
+  }
+
+  .route-table tbody td::before {
+    content: attr(data-label) ": ";
+    color: #94a3b8;
+    font-weight: 500;
+  }
+}
+
+/* MapLibre UI dark-theme harmonization */
+.maplibregl-ctrl-group {
+  background: rgba(18, 24, 32, 0.9) !important;
+  border: 1px solid #2b3848 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4) !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid #2b3848 !important;
+}
+
+.maplibregl-ctrl-group button span.maplibregl-ctrl-icon {
+  filter: invert(0.92);
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(10, 14, 20, 0.78) !important;
+  color: #94a3b8 !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #00e5ff !important;
+}
+
+/* Visually hidden utility for screen-reader context */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
