@@ -14,7 +14,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Contributor
-        fields = ["username", "email", "password", "password2", "organisation"]
+        fields = ["username", "email", "password", "password2", "organisation", "phone_number"]
 
     def validate(self, attrs):
         if attrs["password"] != attrs.pop("password2"):
@@ -29,7 +29,7 @@ class ContributorProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Contributor
         fields = [
-            "id", "username", "email", "role", "reputation_weight",
+            "id", "username", "email", "phone_number", "role", "reputation_weight",
             "bio", "organisation", "total_measurements", "is_flagged", "created_at",
         ]
         read_only_fields = ["id", "role", "reputation_weight", "total_measurements", "is_flagged", "created_at"]

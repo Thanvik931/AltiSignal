@@ -12,6 +12,7 @@ export default function RegisterPage() {
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [organisation, setOrganisation] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
@@ -22,6 +23,7 @@ export default function RegisterPage() {
   const errorId = useId();
   const usernameId = useId();
   const emailId = useId();
+  const phoneId = useId();
   const orgId = useId();
   const passwordId = useId();
   const password2Id = useId();
@@ -68,6 +70,7 @@ export default function RegisterPage() {
         password,
         password2,
         organisation: organisation.trim() || undefined,
+        phone_number: phoneNumber.trim() || undefined,
       });
       await login(trimmedUsername, password);
       router.push("/map");
@@ -145,6 +148,22 @@ export default function RegisterPage() {
               autoComplete="email"
               required
               placeholder="pilot@example.com"
+              className="min-h-[46px] w-full rounded-lg border border-darkBorder bg-darkBg px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-signalCyan focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={phoneId} className="text-sm font-medium text-slate-200">
+              Mobile Number <span className="text-xs text-slate-500">(for airspace alerts)</span>
+            </label>
+            <input
+              id={phoneId}
+              name="phone_number"
+              type="tel"
+              value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)}
+              autoComplete="tel"
+              placeholder="+91 98765 43210"
               className="min-h-[46px] w-full rounded-lg border border-darkBorder bg-darkBg px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-signalCyan focus:outline-none"
             />
           </div>

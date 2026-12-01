@@ -6,9 +6,12 @@ to steer a simulated drone in real time while the laptop (/map) tracks
 its GPS position, altitude, RF RSRP, and DigitalSky airspace status.
 """
 import hashlib
+import logging
 import math
 import secrets
 from datetime import timedelta
+
+logger = logging.getLogger(__name__)
 
 from django.conf import settings
 from django.contrib.gis.geos import Point
@@ -148,11 +151,31 @@ def apply_stick_command(
     session.rsrp_dbm, session.airspace_status, session.zone_name = _evaluate_environment(
         session.lat, session.lng, session.alt_m
     )
+    if session.airspace_status == "breach":
+        phone = getattr(session.owner, "phone_number", "") or "registered mobile"
+        logger.warning(
+            "RESTRICTED AREA BREACH [%s] -> Alerting %s: Drone entered %s at (%.5f, %.5f, %.1fm)",
+            session.session_id,
+            phone,
+            session.zone_name,
+            session.lat,
+            session.lng,
+            session.alt_m,
+        )
     session.save()
     return session
 
 
 def serialize_drone_session(session: DroneSession) -> dict:
+    registered_phone = getattr(session.owner, "phone_number", "") or ""
+    breach_alert = None
+    if session.airspace_status == "breach":
+        target_label = registered_phone or "your registered mobile number"
+        breach_alert = (
+            f"RESTRICTED AREA ALERT ({target_label}): Your drone is in a restricted area "
+            f"({session.zone_name or 'Red Zone'}). Get it back immediately or legal action will be taken."
+        )
+
     return {
         "session_id": session.session_id,
         "lat": session.lat,
@@ -166,5 +189,7 @@ def serialize_drone_session(session: DroneSession) -> dict:
         "rsrp_dbm": session.rsrp_dbm,
         "airspace_status": session.airspace_status,
         "zone_name": session.zone_name,
+        "registered_phone": registered_phone,
+        "breach_alert": breach_alert,
         "phase": session.phase,
     }

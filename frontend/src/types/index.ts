@@ -117,6 +117,7 @@ export interface ContributorProfile {
   id: number;
   username: string;
   email: string;
+  phone_number?: string;
   role: ContributorRole;
   reputation_weight: number;
   bio?: string;
@@ -144,6 +145,7 @@ export interface RegisterRequest {
   password: string;
   password2: string;
   organisation?: string;
+  phone_number?: string;
 }
 
 export interface LiveMeasurementEvent {
@@ -204,6 +206,8 @@ export interface DroneLiveState {
   rsrp_dbm: number;
   airspace_status: "ok" | "warning" | "breach";
   zone_name: string;
+  registered_phone?: string;
+  breach_alert?: string | null;
   phase: "airborne" | "returning" | "landed";
   pair_token?: string;
 }

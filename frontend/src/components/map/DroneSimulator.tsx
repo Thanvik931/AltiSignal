@@ -30,6 +30,17 @@ export function DroneSimulator({
   const [session, setSession] = useState<DroneLiveState | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [controllerUrl, setControllerUrl] = useState<string>("");
+  const [lanHost, setLanHost] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      return (
+        window.localStorage.getItem("altisignal_lan_host") ||
+        process.env.NEXT_PUBLIC_LAN_HOST ||
+        "192.168.1.7"
+      );
+    }
+    return process.env.NEXT_PUBLIC_LAN_HOST || "192.168.1.7";
+  });
+  const [isLocalhostOrigin, setIsLocalhostOrigin] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Create live drone session & QR code when opened
@@ -61,15 +72,6 @@ export function DroneSimulator({
           .setLngLat([created.lng, created.lat])
           .addTo(map);
         markerRef.current = marker;
-
-        const origin = window.location.origin;
-        const url = `${origin}/controller?session=${encodeURIComponent(
-          created.session_id
-        )}&pair=${encodeURIComponent(created.pair_token ?? "")}`;
-        setControllerUrl(url);
-
-        const qr = await QRCode.toDataURL(url, { width: 148, margin: 1 });
-        if (!cancelled) setQrDataUrl(qr);
       } catch {
         // Session creation failed
       }
@@ -81,6 +83,33 @@ export function DroneSimulator({
       markerRef.current = null;
     };
   }, [isActive, map, altitudeBand]);
+
+  // Build reachable LAN URL & QR code (replaces localhost with Laptop LAN IP so phone can connect)
+  useEffect(() => {
+    if (!isActive || !session?.session_id) return;
+    let cancelled = false;
+
+    const host = window.location.hostname;
+    const onLocalhost = host === "localhost" || host === "127.0.0.1";
+    setIsLocalhostOrigin(onLocalhost);
+
+    const origin = onLocalhost
+      ? `${window.location.protocol}//${lanHost.trim() || "192.168.1.7"}:${window.location.port || "3000"}`
+      : window.location.origin;
+
+    const url = `${origin}/controller?session=${encodeURIComponent(
+      session.session_id
+    )}&pair=${encodeURIComponent(session.pair_token ?? "")}`;
+    setControllerUrl(url);
+
+    void QRCode.toDataURL(url, { width: 148, margin: 1 }).then((qr) => {
+      if (!cancelled) setQrDataUrl(qr);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive, session?.session_id, session?.pair_token, lanHost]);
 
   // Poll live telemetry from backend so mobile stick inputs move the drone on the laptop map
   useEffect(() => {
@@ -163,6 +192,34 @@ export function DroneSimulator({
             {session?.airspace_status?.toUpperCase() ?? "OK"}{" "}
             {session?.zone_name ? `· ${session.zone_name}` : ""}
           </div>
+
+          {session?.breach_alert && (
+            <div
+              role="alert"
+              className="rounded-[6px] border border-red-500 bg-red-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 dark:text-rose-200"
+            >
+              {session.breach_alert}
+            </div>
+          )}
+
+          {isLocalhostOrigin && (
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="lan-ip-input" className="shrink-0 text-[10px] text-slate-500 dark:text-slate-400">
+                Laptop Wi-Fi IP:
+              </label>
+              <input
+                id="lan-ip-input"
+                type="text"
+                value={lanHost}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLanHost(val);
+                  window.localStorage.setItem("altisignal_lan_host", val);
+                }}
+                className="min-w-0 flex-1 rounded-[5px] border border-slate-300/60 bg-white/70 px-1.5 py-0.5 font-mono text-[11px] dark:border-[#2c323a] dark:bg-[#14171a]"
+              />
+            </div>
+          )}
 
           {controllerUrl && (
             <button

@@ -81,11 +81,13 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_LAN_HOST: ${LAN_HOST:-192.168.1.7}
     container_name: altisignal_frontend
     ports:
       - "3000:3000"
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_LAN_HOST: ${LAN_HOST:-192.168.1.7}
     depends_on:
       backend:
         condition: service_healthy

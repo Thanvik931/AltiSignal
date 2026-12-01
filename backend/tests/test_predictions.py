@@ -121,6 +121,32 @@ def test_rag_ask_returns_grounded_citations(auth_client):
     assert response.status_code == 200
     assert "answer" in response.data
     assert len(response.data["citations"]) >= 1
+
+
+@pytest.mark.django_db
+def test_drone_military_breach_alert_includes_phone(auth_client, test_user):
+    from apps.cells.models import AirspaceZone
+
+    test_user.phone_number = "+919876543210"
+    test_user.save(update_fields=["phone_number"])
+
+    AirspaceZone.objects.create(
+        name="Hakimpet Air Force Station (Military · 5 km Radius)",
+        zone_type=AirspaceZone.ZONE_RED_NFZ,
+        geometry=Point(78.5240, 17.5533, srid=4326).buffer(5.0 / 111.32),
+        max_altitude_m=0,
+        rule_citation="MoD / DGCA Restricted Military Airspace (5 km radius)",
+    )
+
+    res = auth_client.post(
+        "/api/v1/predictions/drone/session/",
+        {"lat": 17.5533, "lng": 78.5240, "alt_m": 30.0},
+        format="json",
+    )
+    assert res.status_code == 201
+    assert res.data["airspace_status"] == "breach"
+    assert res.data["registered_phone"] == "+919876543210"
+    assert "legal action" in res.data["breach_alert"].lower()
     assert response.data["citations"][0]["doc_id"]
     assert response.data["live_context"]["altitude_band"] == "90"
 
@@ -167,3 +193,29 @@ def test_rag_ask_ollama_fallback(auth_client, settings):
     assert response.status_code == 200
     assert "answer" in response.data
     assert len(response.data["citations"]) >= 1
+
+
+@pytest.mark.django_db
+def test_drone_military_breach_alert_includes_phone(auth_client, test_user):
+    from apps.cells.models import AirspaceZone
+
+    test_user.phone_number = "+919876543210"
+    test_user.save(update_fields=["phone_number"])
+
+    AirspaceZone.objects.create(
+        name="Hakimpet Air Force Station (Military · 5 km Radius)",
+        zone_type=AirspaceZone.ZONE_RED_NFZ,
+        geometry=Point(78.5240, 17.5533, srid=4326).buffer(5.0 / 111.32),
+        max_altitude_m=0,
+        rule_citation="MoD / DGCA Restricted Military Airspace (5 km radius)",
+    )
+
+    res = auth_client.post(
+        "/api/v1/predictions/drone/session/",
+        {"lat": 17.5533, "lng": 78.5240, "alt_m": 30.0},
+        format="json",
+    )
+    assert res.status_code == 201
+    assert res.data["airspace_status"] == "breach"
+    assert res.data["registered_phone"] == "+919876543210"
+    assert "legal action" in res.data["breach_alert"].lower()

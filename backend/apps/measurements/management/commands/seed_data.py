@@ -188,15 +188,37 @@ class Command(BaseCommand):
                     )
             zones.append(
                 AirspaceZone(
-                    name="Gachibowli Temporary VIP Notice [Sample]",
+                    name="Gachibowli Temporary VIP Notice [Sample · 1.2 km Radius]",
                     zone_type=AirspaceZone.ZONE_TEMP_NOTICE,
                     geometry=Point(78.3410, 17.4290, srid=4326).buffer(1.2 / 111.32),
                     max_altitude_m=30,
-                    rule_citation="Sample Temporary Notice — restricted above 30 m AGL during active window",
+                    rule_citation="Sample Temporary Notice (1.2 km radius) — restricted above 30 m AGL during active window",
                     starts_at=datetime.now(timezone.utc) - timedelta(hours=2),
                     ends_at=datetime.now(timezone.utc) + timedelta(hours=12),
                 )
             )
+            military_zones = [
+                ("Hakimpet Air Force Station (Military · 5 km Radius)", 78.5240, 17.5533, 5.0),
+                ("Dundigal Air Force Academy (Military · 8 km Radius)", 78.4034, 17.6292, 8.0),
+                ("Golconda Military Garrison (Military · 2.5 km Radius)", 78.4011, 17.3833, 2.5),
+                ("Yelahanka Air Force Station Bengaluru (Military · 5 km Radius)", 77.6061, 13.1355, 5.0),
+                ("Hindon Air Force Station Delhi NCR (Military · 5 km Radius)", 77.3600, 28.7077, 5.0),
+                ("Lohegaon Air Force Station Pune (Military · 5 km Radius)", 73.9197, 18.5822, 5.0),
+                ("INS Hansa Naval Air Station Goa (Military · 5 km Radius)", 73.8314, 15.3808, 5.0),
+            ]
+            for label, lon, lat, radius_km in military_zones:
+                zones.append(
+                    AirspaceZone(
+                        name=label,
+                        zone_type=AirspaceZone.ZONE_RED_NFZ,
+                        geometry=Point(lon, lat, srid=4326).buffer(radius_km / 111.32),
+                        max_altitude_m=0,
+                        rule_citation=(
+                            f"MoD / DGCA Restricted Military Airspace ({radius_km:g} km radius, 0 m max AGL). "
+                            "Unauthorized entry triggers immediate breach alert and legal action."
+                        ),
+                    )
+                )
             AirspaceZone.objects.bulk_create(zones)
             self.stdout.write(f"   Seeded {len(zones)} DigitalSky-style AirspaceZone rings.")
 

@@ -118,8 +118,17 @@ function ControllerInner() {
         setConnError(null);
 
         if (state.airspace_status !== lastStatusRef.current) {
-          if (state.airspace_status === "breach" && navigator.vibrate) {
-            navigator.vibrate([250, 100, 250]);
+          if (state.airspace_status === "breach") {
+            if (navigator.vibrate) {
+              navigator.vibrate([300, 100, 300, 100, 400]);
+            }
+            if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+              new Notification("AltiSignal RESTRICTED AREA BREACH", {
+                body:
+                  state.breach_alert ||
+                  "Your drone is in a restricted area. Get it back immediately or legal action will be taken.",
+              });
+            }
           } else if (state.airspace_status === "warning" && navigator.vibrate) {
             navigator.vibrate([120]);
           }
@@ -198,6 +207,14 @@ function ControllerInner() {
           <p className="mt-0.5 text-xs">
             {connError || drone?.zone_name || `Paired to ${sessionId}`}
           </p>
+          {drone?.breach_alert && (
+            <p
+              role="alert"
+              className="mt-2 rounded-[6px] border border-red-500/60 bg-red-500/15 px-2.5 py-1.5 text-xs font-semibold text-red-700 dark:text-rose-200"
+            >
+              {drone.breach_alert}
+            </p>
+          )}
         </div>
 
         {/* Telemetry Strip */}
