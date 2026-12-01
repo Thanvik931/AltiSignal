@@ -91,7 +91,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # DRF
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.authentication.CookieJWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
@@ -167,7 +167,10 @@ GAP_THRESHOLD_DBM = env.int("GAP_THRESHOLD_DBM", default=10)
 # Security & Hardening
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
+JWT_ACCESS_COOKIE = "altisignal_access"
+JWT_REFRESH_COOKIE = "altisignal_refresh"
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"

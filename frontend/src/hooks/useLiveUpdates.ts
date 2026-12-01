@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getBaseUrl, getStoredTokens } from "@/lib/api";
+import { getBaseUrl } from "@/lib/api";
 import type { LiveMeasurementEvent } from "@/types";
 
 export interface LiveUpdatesState {
@@ -12,7 +12,7 @@ export interface LiveUpdatesState {
 
 /**
  * Connects to the Django SSE endpoint (/api/v1/measurements/stream/)
- * and invalidates cellStats / gapCells queries whenever new measurements arrive.
+ * using HttpOnly cookies (withCredentials: true — no tokens in URLs).
  */
 export function useLiveUpdates(enabled: boolean): LiveUpdatesState {
   const queryClient = useQueryClient();
@@ -25,15 +25,8 @@ export function useLiveUpdates(enabled: boolean): LiveUpdatesState {
       return;
     }
 
-    const tokens = getStoredTokens();
-    if (!tokens?.access) {
-      return;
-    }
-
-    const streamUrl = `${getBaseUrl()}/api/v1/measurements/stream/?token=${encodeURIComponent(
-      tokens.access
-    )}`;
-    const source = new EventSource(streamUrl);
+    const streamUrl = `${getBaseUrl()}/api/v1/measurements/stream/`;
+    const source = new EventSource(streamUrl, { withCredentials: true });
 
     source.addEventListener("connected", () => {
       setIsConnected(true);

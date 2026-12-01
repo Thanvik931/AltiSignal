@@ -12,7 +12,7 @@ from django.conf import settings
 
 from apps.accounts.models import Contributor, ContributorRole
 from apps.measurements.models import Measurement
-from apps.cells.models import CellStat
+from apps.cells.models import CellStat, AirspaceZone
 from apps.cells.tasks import _aggregate_cell
 from apps.cells.h3_utils import latlng_to_cell
 
@@ -135,5 +135,36 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"\n✅ Seeded {n_measurements} measurements ({len(unique_cells)} H3 cell-band pairs) from {n_contributors} contributors."
         ))
+
+        if AirspaceZone.objects.count() == 0:
+            from django.contrib.gis.geos import Polygon
+            zones = [
+                AirspaceZone(
+                    name="Begumpet Airport 5km Red Zone",
+                    zone_type=AirspaceZone.ZONE_RED_NFZ,
+                    geometry=Polygon.from_bbox((78.435, 17.435, 78.495, 17.475)),
+                    max_altitude_m=0,
+                    rule_citation="DGCA Drone Rules 2021 — Red Zone within 5 km of airport perimeter",
+                ),
+                AirspaceZone(
+                    name="HITEC City Controlled Corridor",
+                    zone_type=AirspaceZone.ZONE_YELLOW_AUTH,
+                    geometry=Polygon.from_bbox((78.360, 17.435, 78.395, 17.460)),
+                    max_altitude_m=60,
+                    rule_citation="DigitalSky Yellow Zone — max 60 m AGL without prior ATC clearance",
+                ),
+                AirspaceZone(
+                    name="Gachibowli Temporary VIP Notice",
+                    zone_type=AirspaceZone.ZONE_TEMP_NOTICE,
+                    geometry=Polygon.from_bbox((78.330, 17.420, 78.352, 17.438)),
+                    max_altitude_m=30,
+                    rule_citation="Temporary Flight Notice — restricted above 30 m AGL during event window",
+                    starts_at=datetime.now(timezone.utc) - timedelta(hours=2),
+                    ends_at=datetime.now(timezone.utc) + timedelta(hours=12),
+                ),
+            ]
+            AirspaceZone.objects.bulk_create(zones)
+            self.stdout.write(f"   Seeded {len(zones)} Hyderabad AirspaceZone polygons.")
+
         self.stdout.write("   Login: admin / AltiAdmin2026!")
         self.stdout.write("   Login: contributor_1 / AltiSignal2026!")

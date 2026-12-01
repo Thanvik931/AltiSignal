@@ -1,15 +1,44 @@
 """
 Auth views: register, profile, stats.
 """
+from django.conf import settings
+from django.contrib.auth import authenticate
 from django.db import IntegrityError, transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework import status
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 from drf_spectacular.utils import extend_schema
 
+from .authentication import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
 from .serializers import RegisterSerializer, ContributorProfileSerializer
 from apps.measurements.models import Measurement
+
+
+def _set_auth_cookies(response: Response, access: str, refresh: str) -> None:
+    """Attach HttpOnly, SameSite=Lax JWT cookies for browser sessions."""
+    is_secure = not getattr(settings, "DEBUG", False)
+    response.set_cookie(
+        key=ACCESS_COOKIE_NAME,
+        value=access,
+        max_age=60 * 60 * 24,
+        httponly=True,
+        secure=is_secure,
+        samesite="Lax",
+        path="/",
+    )
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=refresh,
+        max_age=60 * 60 * 24 * 30,
+        httponly=True,
+        secure=is_secure,
+        samesite="Lax",
+        path="/api/v1/auth/",
+    )
+    response["Cache-Control"] = "no-store"
 
 
 class RegisterView(APIView):
@@ -77,3 +106,50 @@ class ContributorStatsView(APIView):
             "by_altitude_band": list(by_band),
             "reputation_weight": user.reputation_weight,
         })
+
+
+class CookieLoginView(APIView):
+    """POST /api/v1/auth/cookie/login/ — sets HttpOnly JWT cookies."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        username = (request.data.get("username") or "").strip()
+        password = request.data.get("password") or ""
+        user = authenticate(request, username=username, password=password)
+        if user is None or not user.is_active:
+            return Response({"detail": "Invalid credentials"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        refresh = RefreshToken.for_user(user)
+        response = Response({"user": ContributorProfileSerializer(user).data}, status=status.HTTP_200_OK)
+        _set_auth_cookies(response, str(refresh.access_token), str(refresh))
+        return response
+
+
+class CookieRefreshView(APIView):
+    """POST /api/v1/auth/cookie/refresh/ — rotates refresh cookie."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        raw_refresh = request.COOKIES.get(REFRESH_COOKIE_NAME)
+        if not raw_refresh:
+            return Response({"detail": "Session expired"}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            refresh = RefreshToken(raw_refresh)
+            access = str(refresh.access_token)
+            response = Response({"refreshed": True}, status=status.HTTP_200_OK)
+            _set_auth_cookies(response, access, str(refresh))
+            return response
+        except TokenError:
+            return Response({"detail": "Invalid refresh session"}, status=status.HTTP_401_UNAUTHORIZED)
+
+
+class CookieLogoutView(APIView):
+    """POST /api/v1/auth/cookie/logout/ — clears HttpOnly JWT cookies."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        response = Response({"logged_out": True}, status=status.HTTP_200_OK)
+        response.delete_cookie(ACCESS_COOKIE_NAME, path="/")
+        response.delete_cookie(REFRESH_COOKIE_NAME, path="/api/v1/auth/")
+        response["Cache-Control"] = "no-store"
+        return response

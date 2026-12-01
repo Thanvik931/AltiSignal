@@ -5,15 +5,12 @@ import type {
   GapCell,
   GeoJSONLineString,
   MapBounds,
-  RefreshTokenResponse,
+  MissionBriefResponse,
   RegisterRequest,
   RouteRiskRequest,
   RouteRiskResponse,
-  TokenResponse,
 } from "@/types";
 
-export const ACCESS_TOKEN_KEY = "altisignal_access_token";
-export const REFRESH_TOKEN_KEY = "altisignal_refresh_token";
 export const AUTH_FLAG_COOKIE = "altisignal_auth";
 
 export class ApiError extends Error {
@@ -43,74 +40,43 @@ export function getBaseUrl(): string {
   return configured.replace(/\/+$/, "");
 }
 
-export function getStoredTokens(): TokenResponse | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-  const access = window.localStorage.getItem(ACCESS_TOKEN_KEY);
-  const refresh = window.localStorage.getItem(REFRESH_TOKEN_KEY);
-  if (!access || !refresh) {
-    return null;
-  }
-  return { access, refresh };
-}
-
-export function storeTokens(tokens: TokenResponse): void {
-  if (typeof window === "undefined") {
+export function setAuthFlagCookie(): void {
+  if (typeof document === "undefined") {
     return;
   }
-  window.localStorage.setItem(ACCESS_TOKEN_KEY, tokens.access);
-  window.localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh);
   document.cookie = `${AUTH_FLAG_COOKIE}=1; path=/; SameSite=Lax`;
 }
 
-export function clearStoredTokens(): void {
-  if (typeof window === "undefined") {
+export function clearAuthFlagCookie(): void {
+  if (typeof document === "undefined") {
     return;
   }
-  window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
   document.cookie = `${AUTH_FLAG_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
 }
 
-export function getAuthHeaders(): Record<string, string> {
-  if (typeof window === "undefined") {
-    return {};
-  }
-  const token = window.localStorage.getItem(ACCESS_TOKEN_KEY);
-  if (!token) {
-    return {};
-  }
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
+let pendingRefresh: Promise<boolean> | null = null;
 
-let pendingRefresh: Promise<string | null> | null = null;
-
-async function attemptTokenRefresh(): Promise<string | null> {
+async function attemptCookieRefresh(): Promise<boolean> {
   if (pendingRefresh) {
     return pendingRefresh;
   }
 
   pendingRefresh = (async () => {
-    const stored = getStoredTokens();
-    if (!stored?.refresh) {
-      clearStoredTokens();
-      return null;
-    }
-
     try {
-      const refreshed = await refreshToken(stored.refresh);
-      const nextTokens: TokenResponse = {
-        access: refreshed.access,
-        refresh: refreshed.refresh ?? stored.refresh,
-      };
-      storeTokens(nextTokens);
-      return nextTokens.access;
+      const res = await fetch(`${getBaseUrl()}/api/v1/auth/cookie/refresh/`, {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) {
+        clearAuthFlagCookie();
+        return false;
+      }
+      setAuthFlagCookie();
+      return true;
     } catch {
-      clearStoredTokens();
-      return null;
+      clearAuthFlagCookie();
+      return false;
     } finally {
       pendingRefresh = null;
     }
@@ -120,7 +86,6 @@ async function attemptTokenRefresh(): Promise<string | null> {
 }
 
 interface ApiFetchOptions extends RequestInit {
-  skipAuth?: boolean;
   skipRefresh?: boolean;
 }
 
@@ -143,41 +108,30 @@ async function parseErrorMessage(response: Response): Promise<string> {
 }
 
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
-  const { skipAuth = false, skipRefresh = false, headers: customHeaders, ...init } = options;
+  const { skipRefresh = false, headers: customHeaders, ...init } = options;
 
-  const buildHeaders = (overrideAccessToken?: string): Headers => {
-    const headers = new Headers(customHeaders);
-    if (!headers.has("Accept")) {
-      headers.set("Accept", "application/json");
-    }
-    if (init.body && typeof init.body === "string" && !headers.has("Content-Type")) {
-      headers.set("Content-Type", "application/json");
-    }
-    if (!skipAuth) {
-      if (overrideAccessToken) {
-        headers.set("Authorization", `Bearer ${overrideAccessToken}`);
-      } else {
-        const authHeaders = getAuthHeaders();
-        if (authHeaders.Authorization) {
-          headers.set("Authorization", authHeaders.Authorization);
-        }
-      }
-    }
-    return headers;
-  };
+  const headers = new Headers(customHeaders);
+  if (!headers.has("Accept")) {
+    headers.set("Accept", "application/json");
+  }
+  if (init.body && typeof init.body === "string" && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
 
   const url = `${getBaseUrl()}${path}`;
   let response = await fetch(url, {
     ...init,
-    headers: buildHeaders(),
+    credentials: "include",
+    headers,
   });
 
-  if (response.status === 401 && !skipAuth && !skipRefresh) {
-    const newAccessToken = await attemptTokenRefresh();
-    if (newAccessToken) {
+  if (response.status === 401 && !skipRefresh) {
+    const refreshed = await attemptCookieRefresh();
+    if (refreshed) {
       response = await fetch(url, {
         ...init,
-        headers: buildHeaders(newAccessToken),
+        credentials: "include",
+        headers,
       });
     }
   }
@@ -198,29 +152,32 @@ function formatBboxParam(bbox: MapBounds): string {
   return `${swLng},${swLat},${neLng},${neLat}`;
 }
 
-export async function login(username: string, password: string): Promise<TokenResponse> {
-  return apiFetch<TokenResponse>("/api/v1/auth/token/", {
+export async function login(
+  username: string,
+  password: string
+): Promise<{ user: ContributorProfile }> {
+  return apiFetch<{ user: ContributorProfile }>("/api/v1/auth/cookie/login/", {
     method: "POST",
     body: JSON.stringify({ username, password }),
-    skipAuth: true,
     skipRefresh: true,
   });
+}
+
+export async function logoutSession(): Promise<void> {
+  try {
+    await apiFetch<{ logged_out: boolean }>("/api/v1/auth/cookie/logout/", {
+      method: "POST",
+      skipRefresh: true,
+    });
+  } finally {
+    clearAuthFlagCookie();
+  }
 }
 
 export async function registerUser(payload: RegisterRequest): Promise<ContributorProfile> {
   return apiFetch<ContributorProfile>("/api/v1/auth/register/", {
     method: "POST",
     body: JSON.stringify(payload),
-    skipAuth: true,
-    skipRefresh: true,
-  });
-}
-
-export async function refreshToken(refresh: string): Promise<RefreshTokenResponse> {
-  return apiFetch<RefreshTokenResponse>("/api/v1/auth/token/refresh/", {
-    method: "POST",
-    body: JSON.stringify({ refresh }),
-    skipAuth: true,
     skipRefresh: true,
   });
 }
@@ -263,6 +220,20 @@ export async function submitRouteRisk(
     altitude_band: altitude,
   };
   return apiFetch<RouteRiskResponse>("/api/v1/predictions/route-risk/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function submitMissionBrief(
+  route: GeoJSONLineString,
+  altitude: AltitudeBand
+): Promise<MissionBriefResponse> {
+  const payload: RouteRiskRequest = {
+    route,
+    altitude_band: altitude,
+  };
+  return apiFetch<MissionBriefResponse>("/api/v1/predictions/mission-brief/", {
     method: "POST",
     body: JSON.stringify(payload),
   });

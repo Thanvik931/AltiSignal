@@ -1,10 +1,12 @@
 "use client";
 
 import { useId } from "react";
-import type { RiskLevel, RouteRiskResponse } from "@/types";
+import type { AltitudeBand, MissionBriefResponse, RiskLevel, RouteRiskResponse } from "@/types";
 
 interface RouteRiskPanelProps {
   result: RouteRiskResponse;
+  missionBrief?: MissionBriefResponse | null;
+  onSelectAltitude?: (band: AltitudeBand) => void;
   onClose: () => void;
 }
 
@@ -47,7 +49,12 @@ function getOverallRiskLabel(overallRisk: number, hasKnownSegments: boolean): Ri
   return "HIGH";
 }
 
-export function RouteRiskPanel({ result, onClose }: RouteRiskPanelProps) {
+export function RouteRiskPanel({
+  result,
+  missionBrief,
+  onSelectAltitude,
+  onClose,
+}: RouteRiskPanelProps) {
   const headingId = useId();
   const tableHeadingId = useId();
 
@@ -100,6 +107,50 @@ export function RouteRiskPanel({ result, onClose }: RouteRiskPanelProps) {
       </div>
 
       {/* Overall risk summary + advisory */}
+      {missionBrief && (
+        <div className="mt-3 rounded-xl border border-darkBorder bg-darkBg/85 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${
+                  missionBrief.verdict === "GO"
+                    ? "border-signalGreen/40 bg-signalGreen/15 text-signalGreen"
+                    : missionBrief.verdict === "CAUTION"
+                      ? "border-signalYellow/40 bg-signalYellow/15 text-signalYellow"
+                      : "border-signalRed/45 bg-signalRed/15 text-signalRed"
+                }`}
+              >
+                MISSION BRIEF: {missionBrief.verdict.replace("_", "-")}
+              </span>
+              {missionBrief.recommended_altitude_band &&
+                missionBrief.recommended_altitude_band !== result.altitude_band &&
+                onSelectAltitude && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectAltitude(missionBrief.recommended_altitude_band!)}
+                    className="rounded-md border border-signalCyan/50 bg-signalCyan/15 px-2 py-0.5 text-[11px] font-semibold text-signalCyan hover:bg-signalCyan/25"
+                  >
+                    Switch to {missionBrief.recommended_altitude_band}m
+                  </button>
+                )}
+            </div>
+          </div>
+          <p className="mt-1.5 text-xs text-slate-200">{missionBrief.summary}</p>
+          {missionBrief.airspace_hits.length > 0 && (
+            <ul className="mt-2 space-y-1 border-t border-darkBorder/70 pt-2 text-[11px] text-slate-300">
+              {missionBrief.airspace_hits.map((hit) => (
+                <li key={hit.name} className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-signalYellow">{hit.name}</span>
+                  <span className="text-slate-400">
+                    (max {hit.max_altitude_m}m · {hit.rule_citation})
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[auto,1fr]">
         <div className="flex items-center justify-between gap-3 rounded-xl border border-darkBorder bg-darkBg/80 px-3.5 py-2.5 sm:flex-col sm:items-start sm:justify-center">
           <div>

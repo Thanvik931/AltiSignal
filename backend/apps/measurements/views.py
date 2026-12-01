@@ -154,11 +154,13 @@ class MeasurementStreamView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        token_str = request.query_params.get("token", "")
+        token_str = request.COOKIES.get("altisignal_access", "")
         if not token_str:
             auth_header = request.headers.get("Authorization", "")
             if auth_header.startswith("Bearer "):
                 token_str = auth_header.split(" ", 1)[1].strip()
+        if not token_str:
+            token_str = request.query_params.get("token", "")
 
         if not token_str:
             return Response({"detail": "Authentication required."}, status=status.HTTP_401_UNAUTHORIZED)

@@ -2,21 +2,14 @@
 
 import React, { createContext, useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { jwtDecode } from "jwt-decode";
 import {
-  clearStoredTokens,
+  clearAuthFlagCookie,
   fetchProfile,
-  getStoredTokens,
   login as loginRequest,
-  refreshToken as refreshTokenRequest,
-  storeTokens,
+  logoutSession,
+  setAuthFlagCookie,
 } from "@/lib/api";
-import type { ContributorProfile, TokenResponse } from "@/types";
-
-interface JwtPayload {
-  exp?: number;
-  user_id?: number | string;
-}
+import type { ContributorProfile } from "@/types";
 
 export interface UserLocation {
   lat: number;
@@ -24,7 +17,6 @@ export interface UserLocation {
 }
 
 export interface AuthContextValue {
-  token: TokenResponse | null;
   user: ContributorProfile | null;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -37,26 +29,14 @@ export interface AuthContextValue {
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
-function isTokenExpired(jwt: string, bufferSeconds = 30): boolean {
-  try {
-    const decoded = jwtDecode<JwtPayload>(jwt);
-    if (typeof decoded.exp !== "number") {
-      return true;
-    }
-    const nowSeconds = Date.now() / 1000;
-    return decoded.exp <= nowSeconds + bufferSeconds;
-  } catch {
-    return true;
-  }
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  const [token, setToken] = useState<TokenResponse | null>(null);
   const [user, setUser] = useState<ContributorProfile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
-  const [locationPermission, setLocationPermission] = useState<"idle" | "granted" | "denied">("idle");
+  const [locationPermission, setLocationPermission] = useState<"idle" | "granted" | "denied">(
+    "idle"
+  );
 
   const requestLocation = useCallback(() => {
     if (typeof window === "undefined" || !("geolocation" in navigator)) {
@@ -79,8 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    clearStoredTokens();
-    setToken(null);
+    void logoutSession();
     setUser(null);
     setUserLocation(null);
     setLocationPermission("idle");
@@ -91,59 +70,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
 
     async function hydrateAuth() {
-      const stored = getStoredTokens();
-      if (!stored) {
-        if (active) {
-          setIsLoading(false);
-        }
-        return;
-      }
-
-      let activeTokens: TokenResponse = stored;
-
-      if (isTokenExpired(stored.access)) {
-        if (isTokenExpired(stored.refresh, 5)) {
-          clearStoredTokens();
-          if (active) {
-            setIsLoading(false);
-          }
-          return;
-        }
-
-        try {
-          const refreshed = await refreshTokenRequest(stored.refresh);
-          activeTokens = {
-            access: refreshed.access,
-            refresh: refreshed.refresh ?? stored.refresh,
-          };
-          storeTokens(activeTokens);
-        } catch {
-          clearStoredTokens();
-          if (active) {
-            setIsLoading(false);
-          }
-          return;
-        }
-      }
-
-      if (!active) {
-        return;
-      }
-
-      setToken(activeTokens);
       try {
         const profile = await fetchProfile();
         if (active) {
           setUser(profile);
-          const latest = getStoredTokens();
-          if (latest) {
-            setToken(latest);
-          }
+          setAuthFlagCookie();
         }
       } catch {
-        clearStoredTokens();
+        clearAuthFlagCookie();
         if (active) {
-          setToken(null);
           setUser(null);
         }
       } finally {
@@ -160,27 +95,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const tokens = await loginRequest(username, password);
-    storeTokens(tokens);
-    setToken(tokens);
-    try {
-      const profile = await fetchProfile();
-      setUser(profile);
+  const login = useCallback(
+    async (username: string, password: string) => {
+      const res = await loginRequest(username, password);
+      setAuthFlagCookie();
+      setUser(res.user);
       requestLocation();
-    } catch (error) {
-      clearStoredTokens();
-      setToken(null);
-      setUser(null);
-      throw error;
-    }
-  }, [requestLocation]);
+    },
+    [requestLocation]
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      token,
       user,
-      isAuthenticated: Boolean(token && user),
+      isAuthenticated: Boolean(user),
       isLoading,
       userLocation,
       locationPermission,
@@ -188,7 +116,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       logout,
     }),
-    [token, user, isLoading, userLocation, locationPermission, requestLocation, login, logout]
+    [user, isLoading, userLocation, locationPermission, requestLocation, login, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

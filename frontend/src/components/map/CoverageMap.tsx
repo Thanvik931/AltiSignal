@@ -13,6 +13,7 @@ import type {
   CellStatFeature,
   GapCell,
   MapBounds,
+  MissionBriefResponse,
   RouteRiskResponse,
   Waypoint,
 } from "@/types";
@@ -45,7 +46,7 @@ interface CoverageMapProps {
   userLocation?: { lat: number; lng: number } | null;
   onRequestLocation?: () => void;
   onBoundsChange: (bounds: MapBounds) => void;
-  onRouteRiskResult: (result: RouteRiskResponse | null) => void;
+  onRouteRiskResult: (result: RouteRiskResponse | null, brief?: MissionBriefResponse | null) => void;
   onExitRouteMode: () => void;
 }
 

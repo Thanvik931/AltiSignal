@@ -12,7 +12,7 @@ from drf_spectacular.utils import extend_schema
 from django.contrib.gis.geos import GEOSGeometry
 
 from .serializers import RouteRiskRequestSerializer, RouteRiskResponseSerializer
-from .services import compute_route_risk
+from .services import compute_route_risk, compute_mission_brief
 from apps.cells.models import RouteQuery
 
 
@@ -60,4 +60,22 @@ class RouteRiskView(APIView):
         response_serializer = RouteRiskResponseSerializer(data=result)
         response_serializer.is_valid(raise_exception=True)
         return Response(response_serializer.validated_data)
+
+
+class MissionBriefView(APIView):
+    """
+    POST /api/v1/predictions/mission-brief/
+    Combined RF link-loss + AirspaceZone intersection + Safe-Altitude recommendation.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = RouteRiskRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        route_geojson = serializer.validated_data["route"]
+        altitude_band = serializer.validated_data["altitude_band"]
+        brief = compute_mission_brief(route_geojson, altitude_band)
+        return Response(brief, status=status.HTTP_200_OK)
 

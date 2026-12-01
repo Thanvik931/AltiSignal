@@ -12,7 +12,7 @@ import { Sidebar } from "@/components/ui/Sidebar";
 import { AltitudeSlider } from "@/components/ui/AltitudeSlider";
 import { MobileControlBar } from "@/components/ui/MobileControlBar";
 import { RouteRiskPanel } from "@/components/ui/RouteRiskPanel";
-import type { AltitudeBand, RouteRiskResponse } from "@/types";
+import type { AltitudeBand, MissionBriefResponse, RouteRiskResponse } from "@/types";
 
 export default function MapPage() {
   const router = useRouter();
@@ -24,6 +24,7 @@ export default function MapPage() {
   const [showGapLayer, setShowGapLayer] = useState<boolean>(false);
   const [showRouteMode, setShowRouteMode] = useState<boolean>(false);
   const [routeRiskResult, setRouteRiskResult] = useState<RouteRiskResponse | null>(null);
+  const [missionBrief, setMissionBrief] = useState<MissionBriefResponse | null>(null);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -54,6 +55,7 @@ export default function MapPage() {
   function handleAltitudeChange(nextAltitude: AltitudeBand) {
     setAltitudeBand(nextAltitude);
     setRouteRiskResult(null);
+    setMissionBrief(null);
   }
 
   function handleToggleRouteMode() {
@@ -74,7 +76,10 @@ export default function MapPage() {
         userLocation={userLocation}
         onRequestLocation={requestLocation}
         onBoundsChange={setMapBounds}
-        onRouteRiskResult={setRouteRiskResult}
+        onRouteRiskResult={(result, brief) => {
+          setRouteRiskResult(result);
+          setMissionBrief(brief ?? null);
+        }}
         onExitRouteMode={() => setShowRouteMode(false)}
       />
 
@@ -127,7 +132,12 @@ export default function MapPage() {
           <div className="pointer-events-auto">
             <RouteRiskPanel
               result={routeRiskResult}
-              onClose={() => setRouteRiskResult(null)}
+              missionBrief={missionBrief}
+              onSelectAltitude={handleAltitudeChange}
+              onClose={() => {
+                setRouteRiskResult(null);
+                setMissionBrief(null);
+              }}
             />
           </div>
         </div>

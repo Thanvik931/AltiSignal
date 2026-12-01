@@ -130,3 +130,21 @@ export interface LiveMeasurementEvent {
   latest_rsrp: number;
   h3_indices: string[];
 }
+
+export interface AirspaceHit {
+  name: string;
+  zone_type: string;
+  max_altitude_m: number;
+  exceeds_limit: boolean;
+  rule_citation: string;
+}
+
+export type MissionBriefVerdict = "GO" | "CAUTION" | "NO_GO";
+
+export interface MissionBriefResponse {
+  verdict: MissionBriefVerdict;
+  summary: string;
+  recommended_altitude_band: AltitudeBand | null;
+  airspace_hits: AirspaceHit[];
+  rf_risk: RouteRiskResponse;
+}

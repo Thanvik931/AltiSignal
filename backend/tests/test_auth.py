@@ -43,3 +43,27 @@ def test_profile_authenticated(auth_client, test_user):
 def test_profile_unauthenticated(api_client):
     response = api_client.get(PROFILE_URL)
     assert response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_cookie_login_sets_httponly_cookies_and_authenticates(api_client, test_user):
+    res = api_client.post(
+        "/api/v1/auth/cookie/login/",
+        {"username": test_user.username, "password": "TestPass123!"},
+        format="json",
+    )
+    assert res.status_code == 200
+    assert "altisignal_access" in res.cookies
+    assert res.cookies["altisignal_access"]["httponly"] is True
+    assert "altisignal_refresh" in res.cookies
+    assert res.cookies["altisignal_refresh"]["httponly"] is True
+
+    # Subsequent request using only the HttpOnly cookie succeeds
+    profile_res = api_client.get(PROFILE_URL)
+    assert profile_res.status_code == 200
+    assert profile_res.data["username"] == test_user.username
+
+    # Logout clears cookies
+    logout_res = api_client.post("/api/v1/auth/cookie/logout/")
+    assert logout_res.status_code == 200
+    assert logout_res.cookies["altisignal_access"].value == ""

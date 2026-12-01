@@ -3,8 +3,13 @@
 import { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import type { GeoJSON } from "geojson";
-import { useRouteRisk } from "@/hooks/useRouteRisk";
-import type { AltitudeBand, RouteRiskResponse, Waypoint } from "@/types";
+import { useMissionBrief } from "@/hooks/useRouteRisk";
+import type {
+  AltitudeBand,
+  MissionBriefResponse,
+  RouteRiskResponse,
+  Waypoint,
+} from "@/types";
 
 const ROUTE_SOURCE_ID = "altisignal-route-source";
 const ROUTE_CASING_LAYER_ID = "altisignal-route-casing";
@@ -17,7 +22,7 @@ interface RouteDrawerProps {
   waypoints: Waypoint[];
   onWaypointsChange: (next: Waypoint[]) => void;
   routeRiskResult: RouteRiskResponse | null;
-  onRouteRiskResult: (result: RouteRiskResponse | null) => void;
+  onRouteRiskResult: (result: RouteRiskResponse | null, brief?: MissionBriefResponse | null) => void;
   onExitRouteMode?: () => void;
 }
 
@@ -94,7 +99,7 @@ export function RouteDrawer({
   const waypointsRef = useRef<Waypoint[]>(waypoints);
   waypointsRef.current = waypoints;
 
-  const { mutate, isPending, error, reset } = useRouteRisk();
+  const { mutate, isPending, error, reset } = useMissionBrief();
 
   // Handle map clicks when route drawing mode is active
   useEffect(() => {
@@ -262,8 +267,8 @@ export function RouteDrawer({
         altitudeBand,
       },
       {
-        onSuccess: (data) => {
-          onRouteRiskResult(data);
+        onSuccess: (brief) => {
+          onRouteRiskResult(brief.rf_risk, brief);
         },
       }
     );

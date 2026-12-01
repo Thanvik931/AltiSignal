@@ -174,3 +174,89 @@ def compute_route_risk(route_geojson: dict, altitude_band: str) -> dict:
             "Always comply with local regulations and perform independent safety checks."
         ),
     }
+
+
+def compute_mission_brief(route_geojson: dict, altitude_band: str) -> dict:
+    """
+    Unified Pre-Flight Mission Brief combining:
+      1. AltiSignal 3D RF link-loss prediction (XGBoost / 3GPP baseline)
+      2. Exact PostGIS AirspaceZone geometry intersection (regulatory + temporary notices)
+      3. Safe-Altitude Optimizer across ["0", "30", "60", "90", "120"]
+    """
+    import json
+    from django.contrib.gis.geos import GEOSGeometry
+    from django.db.models import Q
+    from django.utils import timezone
+    from apps.cells.models import AirspaceZone
+
+    rf_result = compute_route_risk(route_geojson, altitude_band)
+    requested_alt_m = int(altitude_band)
+
+    now = timezone.now()
+    route_geom = GEOSGeometry(json.dumps(route_geojson), srid=4326)
+    active_zones = (
+        AirspaceZone.objects.filter(is_active=True, geometry__intersects=route_geom)
+        .filter(Q(starts_at__isnull=True) | Q(starts_at__lte=now))
+        .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=now))
+    )
+
+    airspace_hits = []
+    has_red = False
+    has_alt_conflict = False
+    min_permitted_alt = 120
+
+    for z in active_zones:
+        exceeds = requested_alt_m > z.max_altitude_m
+        if z.zone_type == AirspaceZone.ZONE_RED_NFZ or z.max_altitude_m == 0:
+            has_red = True
+            min_permitted_alt = 0
+        elif exceeds:
+            has_alt_conflict = True
+            min_permitted_alt = min(min_permitted_alt, z.max_altitude_m)
+        else:
+            min_permitted_alt = min(min_permitted_alt, z.max_altitude_m)
+
+        airspace_hits.append({
+            "name": z.name,
+            "zone_type": z.zone_type,
+            "max_altitude_m": z.max_altitude_m,
+            "exceeds_limit": exceeds,
+            "rule_citation": z.rule_citation,
+        })
+
+    # Safe-Altitude Optimizer: find lowest-risk band within airspace limit
+    recommended_band = altitude_band
+    if not has_red:
+        best_score = float("inf")
+        for candidate in ("30", "60", "90", "120", "0"):
+            if int(candidate) > min_permitted_alt:
+                continue
+            cand_rf = rf_result if candidate == altitude_band else compute_route_risk(route_geojson, candidate)
+            if cand_rf["overall_risk"] < best_score:
+                best_score = cand_rf["overall_risk"]
+                recommended_band = candidate
+
+    overall_rf = rf_result["overall_risk"]
+    if has_red:
+        verdict = "NO_GO"
+        summary = "Route intersects a prohibited No-Fly Zone. Do not launch without official DGCA/ATC exemption."
+    elif has_alt_conflict or overall_rf >= 0.6:
+        verdict = "CAUTION"
+        summary = (
+            f"Elevated risk at {altitude_band}m (RF link-loss {round(overall_rf * 100)}%). "
+            f"Recommended safer altitude: {recommended_band}m."
+        )
+    else:
+        verdict = "GO"
+        summary = (
+            f"No active airspace conflicts and acceptable RF link-loss ({round(overall_rf * 100)}%) "
+            f"at {altitude_band}m AGL."
+        )
+
+    return {
+        "verdict": verdict,
+        "summary": summary,
+        "recommended_altitude_band": None if has_red else recommended_band,
+        "airspace_hits": airspace_hits,
+        "rf_risk": rf_result,
+    }

@@ -10,11 +10,19 @@ async function mockApiRoutes(page: Page) {
   await page.route(/\/api\/v1\//, async (route) => {
     const { pathname } = new URL(route.request().url());
 
-    if (pathname.includes("/auth/token")) {
+    if (pathname.includes("/auth/cookie/login") || pathname.includes("/auth/token")) {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(MOCK_TOKEN_RESPONSE),
+        body: JSON.stringify({ ...MOCK_TOKEN_RESPONSE, user: MOCK_PROFILE }),
+      });
+    }
+
+    if (pathname.includes("/auth/cookie/logout")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ logged_out: true }),
       });
     }
 

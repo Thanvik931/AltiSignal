@@ -83,3 +83,39 @@ class RouteQuery(models.Model):
     class Meta:
         db_table = "route_queries"
         ordering = ["-created_at"]
+
+
+class AirspaceZone(models.Model):
+    """
+    Airspace restriction / temporary notice zone for combined Mission Briefs.
+    Combines regulatory geometry checks (inspired by SkyClear) with
+    AltiSignal's 3D RF coverage predictions.
+    """
+    ZONE_RED_NFZ = "RED_NFZ"
+    ZONE_YELLOW_AUTH = "YELLOW_AUTH"
+    ZONE_TEMP_NOTICE = "TEMP_NOTICE"
+    ZONE_CHOICES = [
+        (ZONE_RED_NFZ, "Prohibited / No-Fly Zone"),
+        (ZONE_YELLOW_AUTH, "Permission / Altitude Restricted"),
+        (ZONE_TEMP_NOTICE, "Temporary Restriction Notice"),
+    ]
+
+    name = models.CharField(max_length=150)
+    zone_type = models.CharField(max_length=20, choices=ZONE_CHOICES, db_index=True)
+    geometry = models.PolygonField(srid=4326)
+    max_altitude_m = models.PositiveIntegerField(
+        default=0,
+        help_text="Maximum permitted AGL altitude in metres (0 = completely prohibited).",
+    )
+    rule_citation = models.CharField(max_length=300)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "airspace_zones"
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"AirspaceZone({self.name}, {self.zone_type})"
