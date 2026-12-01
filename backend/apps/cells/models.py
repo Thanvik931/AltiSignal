@@ -119,3 +119,25 @@ class AirspaceZone(models.Model):
 
     def __str__(self):
         return f"AirspaceZone({self.name}, {self.zone_type})"
+
+
+class KnowledgeChunk(models.Model):
+    """
+    Indexed regulatory (DGCA Drone Rules 2021) and RF engineering (3GPP TR 36.777)
+    passages for AltiSignal's Retrieval-Augmented Generation (RAG) Flight Copilot.
+    """
+    doc_id = models.CharField(max_length=64, unique=True)
+    title = models.CharField(max_length=200)
+    category = models.CharField(max_length=40, db_index=True)
+    altitude_tags = models.JSONField(default=list)
+    zone_tags = models.JSONField(default=list)
+    content = models.TextField()
+    source_url = models.CharField(max_length=300, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "knowledge_chunks"
+        ordering = ["doc_id"]
+
+    def __str__(self):
+        return f"KnowledgeChunk({self.doc_id}: {self.title})"

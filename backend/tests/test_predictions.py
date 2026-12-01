@@ -106,3 +106,20 @@ def test_mission_brief_combines_rf_and_airspace_zone(auth_client):
     assert response.data["airspace_hits"][0]["exceeds_limit"] is True
     assert response.data["recommended_altitude_band"] in ("0", "30", "60")
     assert "rf_risk" in response.data
+
+
+@pytest.mark.django_db
+def test_rag_ask_returns_grounded_citations(auth_client):
+    response = auth_client.post(
+        "/api/v1/predictions/rag-ask/",
+        {
+            "question": "Why does cellular SINR drop at 90m and do I need DGCA Yellow Zone permission?",
+            "altitude_band": "90",
+        },
+        format="json",
+    )
+    assert response.status_code == 200
+    assert "answer" in response.data
+    assert len(response.data["citations"]) >= 1
+    assert response.data["citations"][0]["doc_id"]
+    assert response.data["live_context"]["altitude_band"] == "90"

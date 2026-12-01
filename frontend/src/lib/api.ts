@@ -6,6 +6,7 @@ import type {
   GeoJSONLineString,
   MapBounds,
   MissionBriefResponse,
+  RagAskResponse,
   RegisterRequest,
   RouteRiskRequest,
   RouteRiskResponse,
@@ -241,6 +242,19 @@ export async function submitMissionBrief(
     altitude_band: altitude,
   };
   return apiFetch<MissionBriefResponse>("/api/v1/predictions/mission-brief/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function askFlightCopilot(payload: {
+  question: string;
+  altitude_band: AltitudeBand;
+  verdict?: string;
+  overall_risk?: number;
+  airspace_hits?: MissionBriefResponse["airspace_hits"];
+}): Promise<RagAskResponse> {
+  return apiFetch<RagAskResponse>("/api/v1/predictions/rag-ask/", {
     method: "POST",
     body: JSON.stringify(payload),
   });

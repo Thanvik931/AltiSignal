@@ -12,6 +12,7 @@ import { Sidebar } from "@/components/ui/Sidebar";
 import { AltitudeSlider } from "@/components/ui/AltitudeSlider";
 import { MobileControlBar } from "@/components/ui/MobileControlBar";
 import { RouteRiskPanel } from "@/components/ui/RouteRiskPanel";
+import { FlightCopilot } from "@/components/ui/FlightCopilot";
 import type { AltitudeBand, MissionBriefResponse, RouteRiskResponse } from "@/types";
 
 export default function MapPage() {
@@ -142,6 +143,9 @@ export default function MapPage() {
           </div>
         </div>
       )}
+
+      {/* Grounded RAG Flight Copilot */}
+      <FlightCopilot altitudeBand={altitudeBand} missionBrief={missionBrief} />
     </main>
   );
 }

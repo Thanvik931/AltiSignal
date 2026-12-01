@@ -148,3 +148,23 @@ export interface MissionBriefResponse {
   airspace_hits: AirspaceHit[];
   rf_risk: RouteRiskResponse;
 }
+
+export interface RagCitation {
+  doc_id: string;
+  title: string;
+  category: string;
+  score: number;
+  snippet: string;
+  source_url?: string;
+}
+
+export interface RagAskResponse {
+  answer: string;
+  citations: RagCitation[];
+  live_context: {
+    altitude_band: string;
+    mapped_cells: number;
+    avg_rsrp_dbm: number | null;
+    verdict: string | null;
+  };
+}
