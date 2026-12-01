@@ -183,6 +183,8 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
 JWT_ACCESS_COOKIE = "altisignal_access"
 JWT_REFRESH_COOKIE = "altisignal_refresh"
+SESSION_COOKIE_NAME = "altisignal_session"
+CSRF_COOKIE_NAME = "altisignal_csrf"
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"

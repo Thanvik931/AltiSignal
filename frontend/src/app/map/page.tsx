@@ -9,6 +9,7 @@ import { useGapCells } from "@/hooks/useGapCells";
 import { useAirspaceZones } from "@/hooks/useAirspaceZones";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { ThemeToggleButton } from "@/providers/ThemeProvider";
+import { readAltiSignalPrefs, writeAltiSignalPrefs } from "@/lib/cookies";
 import { CoverageMap } from "@/components/map/CoverageMap";
 import { Sidebar } from "@/components/ui/Sidebar";
 import { AltitudeSlider } from "@/components/ui/AltitudeSlider";
@@ -39,10 +40,17 @@ export default function MapPage() {
     null
   );
 
-  // Open sidebar by default on desktop only
+  // Open sidebar by default on desktop only and restore AltiSignal preference cookies
   useEffect(() => {
     if (typeof window !== "undefined" && window.innerWidth >= 1024) {
       setIsSidebarOpen(true);
+    }
+    const prefs = readAltiSignalPrefs();
+    if (prefs.altitudeBand) {
+      setAltitudeBand(prefs.altitudeBand);
+    }
+    if (prefs.basemapMode) {
+      setBasemapMode(prefs.basemapMode);
     }
   }, []);
 
@@ -105,6 +113,7 @@ export default function MapPage() {
     setAltitudeBand(nextAltitude);
     setRouteRiskResult(null);
     setMissionBrief(null);
+    writeAltiSignalPrefs({ altitudeBand: nextAltitude });
   }
 
   return (
@@ -212,7 +221,11 @@ export default function MapPage() {
             type="button"
             data-testid="satellite-toggle"
             onClick={() =>
-              setBasemapMode((prev) => (prev === "satellite" ? "auto" : "satellite"))
+              setBasemapMode((prev) => {
+                const next = prev === "satellite" ? "auto" : "satellite";
+                writeAltiSignalPrefs({ basemapMode: next });
+                return next;
+              })
             }
             aria-pressed={basemapMode === "satellite"}
             title="Toggle Esri World Imagery satellite basemap"

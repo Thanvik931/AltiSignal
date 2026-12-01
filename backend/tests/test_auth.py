@@ -67,3 +67,10 @@ def test_cookie_login_sets_httponly_cookies_and_authenticates(api_client, test_u
     logout_res = api_client.post("/api/v1/auth/cookie/logout/")
     assert logout_res.status_code == 200
     assert logout_res.cookies["altisignal_access"].value == ""
+
+
+def test_branded_cookie_settings(settings):
+    assert settings.JWT_ACCESS_COOKIE == "altisignal_access"
+    assert settings.JWT_REFRESH_COOKIE == "altisignal_refresh"
+    assert settings.SESSION_COOKIE_NAME == "altisignal_session"
+    assert settings.CSRF_COOKIE_NAME == "altisignal_csrf"
