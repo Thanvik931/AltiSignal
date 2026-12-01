@@ -59,6 +59,8 @@ jobs:
         run: cd frontend && pnpm install --frozen-lockfile
       - name: Type-check frontend
         run: cd frontend && pnpm tsc --noEmit
+      - name: Lint frontend
+        run: cd frontend && pnpm lint
       - name: Build Next.js frontend
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000

@@ -61,6 +61,12 @@ type HoverTooltip =
       x: number;
       y: number;
       data: GapCell;
+    }
+  | {
+      kind: "zone";
+      x: number;
+      y: number;
+      data: AirspaceZoneFeature["properties"];
     };
 
 interface CoverageMapProps {
@@ -245,10 +251,38 @@ export function CoverageMap({
       }
     };
 
+    const handleZoneMove = (e: maplibregl.MapLayerMouseEvent) => {
+      const feature = e.features?.[0];
+      if (!feature?.properties) return;
+      const props = feature.properties as AirspaceZoneFeature["properties"];
+      setTooltip((prev) => {
+        if (prev && prev.kind !== "zone") return prev;
+        return {
+          kind: "zone",
+          x: e.point.x,
+          y: e.point.y,
+          data: {
+            name: String(props.name ?? "Airspace Zone"),
+            zone_type: (props.zone_type ?? "TEMP_NOTICE") as AirspaceZoneFeature["properties"]["zone_type"],
+            max_altitude_m: Number(props.max_altitude_m ?? 0),
+            rule_citation: String(props.rule_citation ?? ""),
+          },
+        };
+      });
+    };
+
+    const handleZoneLeave = () => {
+      setTooltip((prev) => (prev?.kind === "zone" ? null : prev));
+    };
+
     syncZones();
     mapInstance.on("styledata", syncZones);
+    mapInstance.on("mousemove", ZONES_FILL_LAYER_ID, handleZoneMove);
+    mapInstance.on("mouseleave", ZONES_FILL_LAYER_ID, handleZoneLeave);
     return () => {
       mapInstance.off("styledata", syncZones);
+      mapInstance.off("mousemove", ZONES_FILL_LAYER_ID, handleZoneMove);
+      mapInstance.off("mouseleave", ZONES_FILL_LAYER_ID, handleZoneLeave);
     };
   }, [mapInstance, airspaceZones]);
 
@@ -350,34 +384,34 @@ export function CoverageMap({
       {tooltip && (
         <div
           style={{ left: tooltip.x + 14, top: tooltip.y + 14 }}
-          className="glass-panel pointer-events-none fixed z-30 min-w-[205px] rounded-lg px-3 py-2 text-xs text-slate-100"
+          className="glass-panel pointer-events-none fixed z-30 max-w-[270px] min-w-[205px] rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
         >
           {tooltip.kind === "cell" ? (
             <div className="space-y-1">
-              <div className="flex items-center justify-between gap-3 border-b border-darkBorder pb-1">
-                <span className="font-mono text-[11px] text-signalCyan">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-300/50 pb-1 dark:border-darkBorder">
+                <span className="font-mono text-[11px] text-cyan-700 dark:text-signalCyan">
                   {tooltip.data.properties.h3_index}
                 </span>
-                <span className="rounded bg-darkBg px-1.5 py-0.5 text-[10px] text-slate-300">
+                <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-darkBg dark:text-slate-300">
                   {tooltip.data.properties.altitude_band}m
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
-                <span className="text-slate-400">Mean RSRP</span>
+                <span className="text-slate-500 dark:text-slate-400">Mean RSRP</span>
                 <span className="text-right font-mono font-semibold">
                   {tooltip.data.properties.mean_rsrp !== null
                     ? `${tooltip.data.properties.mean_rsrp.toFixed(1)} dBm`
                     : "N/A"}
                 </span>
-                <span className="text-slate-400">Median (P50)</span>
+                <span className="text-slate-500 dark:text-slate-400">Median (P50)</span>
                 <span className="text-right font-mono">
                   {tooltip.data.properties.p50_rsrp !== null
                     ? `${tooltip.data.properties.p50_rsrp.toFixed(1)} dBm`
                     : "N/A"}
                 </span>
-                <span className="text-slate-400">Samples</span>
+                <span className="text-slate-500 dark:text-slate-400">Samples</span>
                 <span className="text-right font-mono">{tooltip.data.properties.count}</span>
-                <span className="text-slate-400">Confidence</span>
+                <span className="text-slate-500 dark:text-slate-400">Confidence</span>
                 <span className="text-right font-mono">
                   {tooltip.data.properties.confidence !== null
                     ? `${Math.round(tooltip.data.properties.confidence * 100)}%`
@@ -385,28 +419,59 @@ export function CoverageMap({
                 </span>
               </div>
             </div>
-          ) : (
+          ) : tooltip.kind === "gap" ? (
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2 border-b border-signalRed/40 pb-1">
                 <span className="font-semibold text-signalRed">Coverage Gap</span>
-                <span className="font-mono text-[11px] text-slate-300">
+                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-300">
                   {tooltip.data.h3_index}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
-                <span className="text-slate-400">Ground (0m)</span>
-                <span className="text-right font-mono text-signalGreen">
+                <span className="text-slate-500 dark:text-slate-400">Ground (0m)</span>
+                <span className="text-right font-mono text-emerald-700 dark:text-signalGreen">
                   {tooltip.data.ground_rsrp.toFixed(1)} dBm
                 </span>
-                <span className="text-slate-400">At {tooltip.data.altitude_band}m</span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  At {tooltip.data.altitude_band}m
+                </span>
                 <span className="text-right font-mono text-signalRed">
                   {tooltip.data.altitude_rsrp.toFixed(1)} dBm
                 </span>
-                <span className="text-slate-400">Signal Drop</span>
-                <span className="text-right font-mono font-semibold text-rose-300">
+                <span className="text-slate-500 dark:text-slate-400">Signal Drop</span>
+                <span className="text-right font-mono font-semibold text-rose-600 dark:text-rose-300">
                   -{tooltip.data.delta_rsrp.toFixed(1)} dB
                 </span>
               </div>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-300/50 pb-1 dark:border-darkBorder">
+                <span
+                  className={`font-semibold ${
+                    tooltip.data.zone_type === "RED_NFZ"
+                      ? "text-red-600 dark:text-red-400"
+                      : tooltip.data.zone_type === "YELLOW_AUTH"
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-purple-600 dark:text-purple-400"
+                  }`}
+                >
+                  {tooltip.data.zone_type === "RED_NFZ"
+                    ? "DigitalSky Red Zone"
+                    : tooltip.data.zone_type === "YELLOW_AUTH"
+                      ? "DigitalSky Yellow Zone"
+                      : "Temporary Notice"}
+                </span>
+                <span className="font-mono text-[10px] text-slate-500 dark:text-slate-300">
+                  Max {tooltip.data.max_altitude_m}m
+                </span>
+              </div>
+              <p className="text-[11px] font-medium">{tooltip.data.name}</p>
+              {tooltip.data.rule_citation && (
+                <p className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
+                  {tooltip.data.rule_citation}
+                </p>
+              )}
             </div>
           )}
         </div>

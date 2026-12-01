@@ -20,7 +20,18 @@ interface SidebarProps {
   onToggleGapLayer: () => void;
   onToggleRouteMode: () => void;
   onToggleSimulator: () => void;
+  onFlyTo?: (lng: number, lat: number, zoom: number) => void;
 }
+
+const REGION_PRESETS: ReadonlyArray<{ label: string; lng: number; lat: number; zoom: number }> = [
+  { label: "All India", lng: 78.9629, lat: 20.5937, zoom: 4.6 },
+  { label: "Hyderabad", lng: 78.44, lat: 17.42, zoom: 10.6 },
+  { label: "Bengaluru", lng: 77.62, lat: 12.97, zoom: 10.6 },
+  { label: "Delhi NCR", lng: 77.21, lat: 28.56, zoom: 10.4 },
+  { label: "Mumbai", lng: 72.87, lat: 19.08, zoom: 10.8 },
+  { label: "Chennai", lng: 80.24, lat: 13.04, zoom: 10.8 },
+  { label: "Kolkata", lng: 88.39, lat: 22.58, zoom: 10.8 },
+];
 
 export function Sidebar({
   isOpen,
@@ -36,6 +47,7 @@ export function Sidebar({
   onToggleGapLayer,
   onToggleRouteMode,
   onToggleSimulator,
+  onFlyTo,
 }: SidebarProps) {
   const { user, logout } = useAuth();
   const drawerId = useId();
@@ -184,6 +196,33 @@ export function Sidebar({
       </section>
 
       <hr className="border-slate-300/40 dark:border-darkBorder" />
+
+      {onFlyTo && (
+        <>
+          <section aria-labelledby="region-presets-heading" className="space-y-2">
+            <h2
+              id="region-presets-heading"
+              className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-300"
+            >
+              Pan-India Quick Jump
+            </h2>
+            <div className="flex flex-wrap gap-1.5">
+              {REGION_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => onFlyTo(preset.lng, preset.lat, preset.zoom)}
+                  className="rounded-lg border border-slate-300/60 bg-white/60 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-signalCyan hover:text-cyan-700 dark:border-darkBorder dark:bg-darkBg/70 dark:text-slate-200 dark:hover:text-signalCyan"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <hr className="border-slate-300/40 dark:border-darkBorder" />
+        </>
+      )}
 
       <StatsPanel
         cellFeatures={cellFeatures}

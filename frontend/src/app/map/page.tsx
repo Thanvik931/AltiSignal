@@ -264,6 +264,7 @@ export default function MapPage() {
           setShowRouteMode(false);
           setShowSimulator((prev) => !prev);
         }}
+        onFlyTo={(lng, lat, zoom) => setFlyTarget({ lng, lat, zoom })}
       />
 
       {/* Right vertical altitude slider (desktop/tablet, hidden when Copilot drawer is open on smaller screens) */}

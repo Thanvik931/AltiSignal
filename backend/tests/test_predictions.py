@@ -150,3 +150,20 @@ def test_mobile_drone_session_and_control(auth_client, api_client):
     live_res = api_client.get(f"/api/v1/predictions/drone/{sid}/live/?pair={pair_token}")
     assert live_res.status_code == 200
     assert live_res.data["session_id"] == sid
+
+
+@pytest.mark.django_db
+def test_rag_ask_ollama_fallback(auth_client, settings):
+    settings.USE_OLLAMA = True
+    settings.OLLAMA_URL = "http://127.0.0.1:59999"
+    response = auth_client.post(
+        "/api/v1/predictions/rag-ask/",
+        {
+            "question": "What are DGCA Red Zone rules?",
+            "altitude_band": "60",
+        },
+        format="json",
+    )
+    assert response.status_code == 200
+    assert "answer" in response.data
+    assert len(response.data["citations"]) >= 1

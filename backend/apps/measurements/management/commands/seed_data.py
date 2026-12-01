@@ -148,6 +148,12 @@ class Command(BaseCommand):
                 ("Netaji Subhas Kolkata (VECC)", 88.4467, 22.6547, False),
                 ("Vijayawada Airport (VOBZ)", 80.7968, 16.5304, False),
                 ("Sardar Vallabhbhai Ahmedabad (VAAH)", 72.6347, 23.0772, False),
+                ("Cochin Intl (VOCI)", 76.4019, 10.1520, False),
+                ("Chaudhary Charan Singh Lucknow (VILK)", 80.8893, 26.7606, False),
+                ("Chandigarh Intl (VICG)", 76.7885, 30.6735, False),
+                ("Lokpriya Gopinath Guwahati (VEGT)", 91.5859, 26.1061, False),
+                ("Biju Patnaik Bhubaneswar (VEBS)", 85.8178, 20.2444, False),
+                ("Dr. Babasaheb Ambedkar Nagpur (VANP)", 79.0472, 21.0922, False),
             ]
             zones = []
             for label, lon, lat, include_outer_rings in airports:

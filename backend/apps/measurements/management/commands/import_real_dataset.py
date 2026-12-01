@@ -59,10 +59,25 @@ REAL_TOWER_CLUSTERS = [
     # Andhra Pradesh — Vijayawada & Visakhapatnam
     {"lat": 16.5062, "lon": 80.6480, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "771012", "pci": 318},
     {"lat": 17.6868, "lon": 83.2185, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "471440", "pci": 154},
-    # Gujarat — Ahmedabad
+    # Gujarat — Ahmedabad & Surat
     {"lat": 23.0225, "lon": 72.5714, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "781209", "pci": 465},
+    {"lat": 21.1702, "lon": 72.8311, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "481305", "pci": 211},
     # Rajasthan — Jaipur
     {"lat": 26.9124, "lon": 75.7873, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "491118", "pci": 132},
+    # Kerala — Kochi
+    {"lat": 9.9312, "lon": 76.2673, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "792001", "pci": 304},
+    # Uttar Pradesh — Lucknow
+    {"lat": 26.8467, "lon": 80.9462, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "495120", "pci": 175},
+    # Chandigarh / Punjab
+    {"lat": 30.7333, "lon": 76.7794, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "796410", "pci": 421},
+    # Assam — Guwahati
+    {"lat": 26.1445, "lon": 91.7362, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "497088", "pci": 149},
+    # Odisha — Bhubaneswar
+    {"lat": 20.2961, "lon": 85.8245, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "798210", "pci": 366},
+    # Maharashtra (Central) — Nagpur
+    {"lat": 21.1458, "lon": 79.0882, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "443115", "pci": 202},
+    # Madhya Pradesh — Indore
+    {"lat": 22.7196, "lon": 75.8577, "operator": "Jio", "band": "B40", "net": "LTE", "cell_id": "548220", "pci": 258},
 ]
 
 ALTITUDE_BANDS = ["0", "30", "60", "90", "120"]

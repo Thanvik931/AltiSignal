@@ -30,12 +30,15 @@ Ground-level cellular coverage maps lie to drone operators. Base-station antenna
 
 | Feature | Description |
 |---|---|
-| **3D Altitude Slider (`0m–120m`)** | Dynamically re-queries PostGIS H3 cells per altitude band and recolors deck.gl hexagons in real time |
+| **3D Altitude Slider (`0m–120m`)** | Dynamically re-queries PostGIS H3 cells per altitude band and recolors deck.gl hexagons across India |
+| **Dark / Light / Satellite Basemaps** | Switch between CARTO Dark Matter, CARTO Positron, and **Esri World Imagery** satellite tiles in one click |
+| **DigitalSky Airspace Rings** | Renders Red (`0m` NFZ), Yellow (`0–60m` ATC), and Temporary Notice polygons across major Indian airports with hover citations |
 | **Gap View** | Surfaces cells where street-level signal is strong (`> -85 dBm`) but drone-altitude signal drops (`>= 10 dB` loss) |
 | **Unified Mission Brief (`GO` / `CAUTION` / `NO-GO`)** | Combines XGBoost RF link-loss probability with exact PostGIS `AirspaceZone` intersections & suggests the safest legal altitude |
-| **Real-Tower Dataset + XGBoost ML** | Imports OpenCelliD CSVs or calibrated 3GPP TR 36.777 UMa-AV tower propagation; trains versioned XGBoost classifiers with ROC AUC tracking |
+| **RAG Flight Copilot (+ Optional Ollama)** | Grounded DGCA & 3GPP Q&A with cited rules, live telemetry context, and optional local Ollama (`USE_OLLAMA=True`) synthesis |
+| **Two-Screen Laptop + Mobile Pairing** | Plan routes on `/map` (laptop) and scan the QR code to fly from `/controller` (mobile) with live telemetry sync |
+| **Real-Tower Dataset + XGBoost ML** | Imports OpenCelliD CSVs or calibrated 3GPP TR 36.777 UMa-AV tower propagation across 18+ Indian cities; trains versioned XGBoost classifiers |
 | **Real-Time SSE Updates** | Streams newly uploaded Android batches to the web map via `EventSource` (`withCredentials: true`) |
-| **Mobile-First Controls** | Responsive landing page, post-login browser geolocation, automatic LAN IP routing, and a thumb-friendly bottom `MobileControlBar` |
 | **Android 1 Hz Collector** | Offline-first Room SQLite buffer, WorkManager batch sync, `EncryptedSharedPreferences`, ProGuard/R8, and strict `network_security_config.xml` |
 
 ---
@@ -62,7 +65,7 @@ flowchart LR
 | **Database & Queue** | PostgreSQL 16 + PostGIS 3.4, Redis 7, Celery 5.4, `django-celery-beat` |
 | **ML & Geospatial** | XGBoost 2.1, scikit-learn 1.5, pandas, NumPy, GeoPandas, Shapely, `h3` |
 | **Mobile Agent** | Kotlin 1.9, Jetpack Compose, Material 3, Room 2.6, Retrofit 2, OkHttp, WorkManager, `TelephonyManager`, `FusedLocationProviderClient` |
-| **Testing & DevOps** | `pytest` (29 tests), Playwright E2E, Docker & Docker Compose, GitHub Actions CI, Vercel |
+| **Testing & DevOps** | `pytest` (33 tests), Playwright E2E (7 tests), Docker & Docker Compose, GitHub Actions CI, Vercel |
 
 ---
 
