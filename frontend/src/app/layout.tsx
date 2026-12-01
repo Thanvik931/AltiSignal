@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { QueryProvider } from "@/providers/QueryProvider";
 import { AuthProvider } from "@/providers/AuthProvider";
+import { ThemeProvider } from "@/providers/ThemeProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,14 +10,14 @@ export const metadata: Metadata = {
     template: "%s | AltiSignal",
   },
   description:
-    "Crowdsourced altitude-aware 4G/5G coverage and link-loss prediction platform for drone operators.",
+    "Global crowdsourced altitude-aware 4G/5G coverage and pre-flight mission intelligence for drone operations.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  colorScheme: "dark",
+  colorScheme: "dark light",
   themeColor: "#0A0E14",
 };
 
@@ -27,10 +28,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-darkBg text-slate-100 antialiased selection:bg-signalCyan/30 selection:text-signalCyan">
-        <QueryProvider>
-          <AuthProvider>{children}</AuthProvider>
-        </QueryProvider>
+      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased transition-colors duration-200 selection:bg-signalCyan/30 dark:bg-darkBg dark:text-slate-100">
+        <ThemeProvider>
+          <QueryProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </QueryProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

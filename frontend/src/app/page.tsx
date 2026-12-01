@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
+import { ThemeToggleButton } from "@/providers/ThemeProvider";
 
 const WORKFLOW_STEPS = [
   {
@@ -35,12 +36,12 @@ export default function HomePage() {
   const { isAuthenticated, user } = useAuth();
 
   return (
-    <div className="min-h-screen bg-darkBg text-slate-100">
+    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-darkBg dark:text-slate-100">
       {/* Top navigation */}
-      <header className="sticky top-0 z-30 border-b border-darkBorder/80 bg-darkBg/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-darkBorder/80 dark:bg-darkBg/90">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-signalCyan/40 bg-signalCyan/10 text-signalCyan">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-cyan-600 dark:border-signalCyan/40 dark:bg-signalCyan/10 dark:text-signalCyan">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -56,10 +57,13 @@ export default function HomePage() {
                 />
               </svg>
             </span>
-            <span className="text-xl font-bold tracking-tight text-signalCyan">AltiSignal</span>
+            <span className="text-xl font-bold tracking-tight text-cyan-600 dark:text-signalCyan">
+              AltiSignal
+            </span>
           </Link>
 
           <nav className="flex items-center gap-2 sm:gap-3" aria-label="Main navigation">
+            <ThemeToggleButton />
             {isAuthenticated ? (
               <>
                 <span className="hidden text-xs text-slate-400 sm:inline">

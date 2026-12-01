@@ -8,6 +8,8 @@ import type { PickingInfo } from "@deck.gl/core";
 import { createHexagonLayer } from "@/components/map/HexagonLayer";
 import { createGapLayer } from "@/components/map/GapLayer";
 import { RouteDrawer } from "@/components/map/RouteDrawer";
+import { DroneSimulator } from "@/components/map/DroneSimulator";
+import { useTheme } from "@/providers/ThemeProvider";
 import type {
   AltitudeBand,
   CellStatFeature,
@@ -19,8 +21,9 @@ import type {
 } from "@/types";
 
 const DARK_BASEMAP_STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
-const INITIAL_CENTER: [number, number] = [78.4867, 17.385]; // Hyderabad, India
-const INITIAL_ZOOM = 11.2;
+const LIGHT_BASEMAP_STYLE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
+const INITIAL_CENTER: [number, number] = [78.4867, 17.385];
+const INITIAL_ZOOM = 10.5;
 
 type HoverTooltip =
   | {
@@ -41,13 +44,14 @@ interface CoverageMapProps {
   gapCells: GapCell[];
   showGapLayer: boolean;
   showRouteMode: boolean;
+  showSimulator: boolean;
   altitudeBand: AltitudeBand;
   routeRiskResult: RouteRiskResponse | null;
-  userLocation?: { lat: number; lng: number } | null;
-  onRequestLocation?: () => void;
+  flyTarget?: { lng: number; lat: number; zoom?: number } | null;
   onBoundsChange: (bounds: MapBounds) => void;
   onRouteRiskResult: (result: RouteRiskResponse | null, brief?: MissionBriefResponse | null) => void;
   onExitRouteMode: () => void;
+  onCloseSimulator: () => void;
 }
 
 export function CoverageMap({
@@ -55,14 +59,16 @@ export function CoverageMap({
   gapCells,
   showGapLayer,
   showRouteMode,
+  showSimulator,
   altitudeBand,
   routeRiskResult,
-  userLocation,
-  onRequestLocation,
+  flyTarget,
   onBoundsChange,
   onRouteRiskResult,
   onExitRouteMode,
+  onCloseSimulator,
 }: CoverageMapProps) {
+  const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
@@ -97,7 +103,7 @@ export function CoverageMap({
       attributionControl: false,
     });
 
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right");
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "bottom-left");
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
     const overlay = new MapboxOverlay({
@@ -129,6 +135,22 @@ export function CoverageMap({
       map.remove();
     };
   }, [emitBounds]);
+
+  // Switch basemap dynamically between Dark and Light modes
+  useEffect(() => {
+    if (!mapInstance) return;
+    mapInstance.setStyle(theme === "light" ? LIGHT_BASEMAP_STYLE : DARK_BASEMAP_STYLE);
+  }, [mapInstance, theme]);
+
+  // Fly to user's GPS or global search destination
+  useEffect(() => {
+    if (!mapInstance || !flyTarget) return;
+    mapInstance.flyTo({
+      center: [flyTarget.lng, flyTarget.lat],
+      zoom: flyTarget.zoom ?? 12.2,
+      duration: 900,
+    });
+  }, [mapInstance, flyTarget]);
 
   // Pulse animation for gap hexagons (disabled if user prefers reduced motion)
   useEffect(() => {
@@ -291,36 +313,13 @@ export function CoverageMap({
         onExitRouteMode={onExitRouteMode}
       />
 
-      {onRequestLocation && (
-        <button
-          type="button"
-          onClick={() => {
-            onRequestLocation();
-            if (mapInstance && userLocation) {
-              mapInstance.flyTo({
-                center: [userLocation.lng, userLocation.lat],
-                zoom: 12.5,
-                duration: 900,
-              });
-            }
-          }}
-          title="Center on my location"
-          aria-label="Center on my location"
-          className="fixed right-4 top-16 z-20 flex h-10 w-10 items-center justify-center rounded-xl border border-darkBorder bg-darkSurface/90 text-signalCyan shadow-lg backdrop-blur-md transition hover:border-signalCyan md:top-14"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className="h-5 w-5"
-          >
-            <circle cx="12" cy="12" r="3" />
-            <path strokeLinecap="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2" />
-          </svg>
-        </button>
-      )}
+      <DroneSimulator
+        map={mapInstance}
+        isActive={showSimulator}
+        altitudeBand={altitudeBand}
+        cellFeatures={cellFeatures}
+        onClose={onCloseSimulator}
+      />
     </div>
   );
 }
