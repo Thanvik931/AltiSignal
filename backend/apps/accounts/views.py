@@ -111,6 +111,7 @@ class ContributorStatsView(APIView):
 class CookieLoginView(APIView):
     """POST /api/v1/auth/cookie/login/ — sets HttpOnly JWT cookies."""
     permission_classes = [AllowAny]
+    throttle_scope = "login"
 
     def post(self, request):
         username = (request.data.get("username") or "").strip()

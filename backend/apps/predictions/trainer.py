@@ -105,7 +105,6 @@ def train_model() -> dict:
         min_child_weight=5,
         scale_pos_weight=scale_pos_weight,
         eval_metric="auc",
-        use_label_encoder=False,
         random_state=42,
     )
     model.fit(X_train, y_train)
