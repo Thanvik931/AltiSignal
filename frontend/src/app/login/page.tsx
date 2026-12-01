@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/lib/api";
@@ -232,7 +233,18 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-500">
+        <p className="mt-5 text-center text-xs text-slate-400">
+          New contributor?{" "}
+          <Link href="/register" className="font-semibold text-signalCyan hover:underline">
+            Create an account
+          </Link>
+          {" · "}
+          <Link href="/" className="text-slate-300 hover:underline">
+            Home
+          </Link>
+        </p>
+
+        <p className="mt-4 text-center text-xs text-slate-500">
           Results are advisory only. Verify flight safety independently before takeoff.
         </p>
       </div>

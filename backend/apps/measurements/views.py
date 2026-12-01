@@ -2,10 +2,14 @@
 Views for the measurements app.
 FR-6: POST /measurements — batch accept, validate, store.
 """
+import json
+import time
+from django.http import StreamingHttpResponse
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
+from rest_framework_simplejwt.tokens import AccessToken
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from django.contrib.gis.geos import Polygon
 
@@ -139,3 +143,56 @@ class MeasurementFlagView(APIView):
         m.flag_reason = reason
         m.save(update_fields=["is_flagged", "flag_reason"])
         return Response({"flagged": True, "reason": reason})
+
+
+class MeasurementStreamView(APIView):
+    """
+    GET /api/v1/measurements/stream/?token=<jwt>
+    Server-Sent Events (SSE) stream pushing newly uploaded measurements
+    so the web map can refresh live when Android agents upload batches.
+    """
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        token_str = request.query_params.get("token", "")
+        if not token_str:
+            auth_header = request.headers.get("Authorization", "")
+            if auth_header.startswith("Bearer "):
+                token_str = auth_header.split(" ", 1)[1].strip()
+
+        if not token_str:
+            return Response({"detail": "Authentication required."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        try:
+            AccessToken(token_str)
+        except Exception:
+            return Response({"detail": "Invalid or expired token."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        def event_stream():
+            last_id = Measurement.objects.order_by("-id").values_list("id", flat=True).first() or 0
+            yield f"event: connected\ndata: {json.dumps({'last_id': last_id})}\n\n"
+
+            # Stream up to 60 cycles (~3 min per connection; EventSource auto-reconnects)
+            for _ in range(60):
+                time.sleep(3)
+                new_rows = list(
+                    Measurement.objects.filter(id__gt=last_id, is_flagged=False)
+                    .order_by("id")
+                    .values("id", "h3_index", "altitude_band", "rsrp", "operator", "timestamp")[:25]
+                )
+                if new_rows:
+                    last_id = new_rows[-1]["id"]
+                    payload = {
+                        "count": len(new_rows),
+                        "latest_band": new_rows[-1]["altitude_band"],
+                        "latest_rsrp": new_rows[-1]["rsrp"],
+                        "h3_indices": list({r["h3_index"] for r in new_rows if r["h3_index"]}),
+                    }
+                    yield f"event: measurement\ndata: {json.dumps(payload)}\n\n"
+                else:
+                    yield ": keepalive\n\n"
+
+        response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
+        response["Cache-Control"] = "no-cache"
+        response["X-Accel-Buffering"] = "no"
+        return response

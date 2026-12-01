@@ -75,6 +75,20 @@ async function loginViaUi(page: Page) {
 }
 
 test.describe("AltiSignal coverage map", () => {
+  test("home page renders hero and navigation", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: /ground signal maps lie/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /register/i }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /sign in/i }).first()).toBeVisible();
+  });
+
+  test("register page renders form", async ({ page }) => {
+    await page.goto("/register");
+    await expect(page.getByRole("heading", { name: /create contributor account/i })).toBeVisible();
+    await expect(page.getByLabel(/username/i)).toBeVisible();
+    await expect(page.getByLabel(/email/i)).toBeVisible();
+  });
+
   test("redirects to login when unauthenticated", async ({ page }) => {
     await page.goto("/map");
     await expect(page).toHaveURL(/\/login/);

@@ -6,6 +6,7 @@ import type {
   GeoJSONLineString,
   MapBounds,
   RefreshTokenResponse,
+  RegisterRequest,
   RouteRiskRequest,
   RouteRiskResponse,
   TokenResponse,
@@ -191,6 +192,15 @@ export async function login(username: string, password: string): Promise<TokenRe
   return apiFetch<TokenResponse>("/api/v1/auth/token/", {
     method: "POST",
     body: JSON.stringify({ username, password }),
+    skipAuth: true,
+    skipRefresh: true,
+  });
+}
+
+export async function registerUser(payload: RegisterRequest): Promise<ContributorProfile> {
+  return apiFetch<ContributorProfile>("/api/v1/auth/register/", {
+    method: "POST",
+    body: JSON.stringify(payload),
     skipAuth: true,
     skipRefresh: true,
   });

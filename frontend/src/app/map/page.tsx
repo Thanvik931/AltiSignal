@@ -6,9 +6,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { useMapBounds } from "@/hooks/useMapBounds";
 import { useCellStats } from "@/hooks/useCellStats";
 import { useGapCells } from "@/hooks/useGapCells";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { CoverageMap } from "@/components/map/CoverageMap";
 import { Sidebar } from "@/components/ui/Sidebar";
 import { AltitudeSlider } from "@/components/ui/AltitudeSlider";
+import { MobileControlBar } from "@/components/ui/MobileControlBar";
 import { RouteRiskPanel } from "@/components/ui/RouteRiskPanel";
 import type { AltitudeBand, RouteRiskResponse } from "@/types";
 
@@ -30,6 +32,7 @@ export default function MapPage() {
 
   const cellStatsQuery = useCellStats(mapBounds, altitudeBand, isAuthenticated);
   const gapCellsQuery = useGapCells(mapBounds, altitudeBand, isAuthenticated && showGapLayer);
+  const liveUpdates = useLiveUpdates(isAuthenticated);
 
   if (isLoading || !isAuthenticated) {
     return (
@@ -83,12 +86,35 @@ export default function MapPage() {
         onToggleRouteMode={handleToggleRouteMode}
       />
 
-      {/* Right overlaid vertical altitude slider */}
-      <div className="pointer-events-none fixed right-4 top-1/2 z-20 -translate-y-1/2">
+      {/* Live stream badge (desktop) */}
+      <div className="pointer-events-none fixed right-4 top-4 z-20 hidden items-center gap-2 rounded-full border border-darkBorder bg-darkSurface/90 px-3 py-1.5 text-xs text-slate-200 backdrop-blur-md md:flex">
+        <span
+          className={`h-2 w-2 rounded-full ${
+            liveUpdates.isConnected ? "bg-signalGreen animate-pulse" : "bg-slate-500"
+          }`}
+        />
+        <span>{liveUpdates.isConnected ? "Live RF Stream" : "Connecting stream..."}</span>
+      </div>
+
+      {/* Right overlaid vertical altitude slider (desktop/tablet) */}
+      <div className="pointer-events-none fixed right-4 top-1/2 z-20 hidden -translate-y-1/2 md:block">
         <div className="pointer-events-auto">
           <AltitudeSlider value={altitudeBand} onChange={handleAltitudeChange} />
         </div>
       </div>
+
+      {/* Thumb-friendly mobile control dock */}
+      {!showRouteMode && (
+        <MobileControlBar
+          altitudeBand={altitudeBand}
+          onAltitudeChange={handleAltitudeChange}
+          showGapLayer={showGapLayer}
+          onToggleGapLayer={() => setShowGapLayer((prev) => !prev)}
+          showRouteMode={showRouteMode}
+          onToggleRouteMode={handleToggleRouteMode}
+          isLiveConnected={liveUpdates.isConnected}
+        />
+      )}
 
       {/* Route risk breakdown panel */}
       {routeRiskResult && (

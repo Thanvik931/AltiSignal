@@ -115,3 +115,18 @@ export interface Waypoint {
   lng: number;
   lat: number;
 }
+
+export interface RegisterRequest {
+  username: string;
+  email: string;
+  password: string;
+  password2: string;
+  organisation?: string;
+}
+
+export interface LiveMeasurementEvent {
+  count: number;
+  latest_band: string;
+  latest_rsrp: number;
+  h3_indices: string[];
+}
