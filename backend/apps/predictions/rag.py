@@ -234,8 +234,17 @@ def answer_flight_question(
         "Advisory only — always verify live airspace status on DGCA DigitalSky before takeoff."
     )
 
+    answer_text = "\n\n".join(lines)
+
+    # Optional local Ollama synthesis when USE_OLLAMA=True in .env
+    from django.conf import settings
+    if getattr(settings, "USE_OLLAMA", False) and citations:
+        ollama_answer = _try_ollama_synthesis(question, answer_text, citations, settings)
+        if ollama_answer:
+            answer_text = ollama_answer
+
     return {
-        "answer": "\n\n".join(lines),
+        "answer": answer_text,
         "citations": citations,
         "live_context": {
             "altitude_band": altitude_band,
@@ -244,3 +253,30 @@ def answer_flight_question(
             "verdict": verdict,
         },
     }
+
+
+def _try_ollama_synthesis(question: str, context_summary: str, citations: list, settings) -> str | None:
+    """Optionally refine grounded answer via local Ollama; falls back silently if offline."""
+    import json
+    import urllib.request
+
+    ollama_url = getattr(settings, "OLLAMA_URL", "http://host.docker.internal:11434").rstrip("/")
+    model = getattr(settings, "OLLAMA_MODEL", "qwen2.5:7b")
+    prompt = (
+        "You are AltiSignal Flight Copilot. Answer concisely using ONLY the verified facts below. "
+        "Do not invent rules or numbers.\n\n"
+        f"Verified Context:\n{context_summary}\n\n"
+        f"Operator Question: {question}"
+    )
+    try:
+        req = urllib.request.Request(
+            f"{ollama_url}/api/generate",
+            data=json.dumps({"model": model, "prompt": prompt, "stream": False}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+            text = (payload.get("response") or "").strip()
+            return text or None
+    except Exception:
+        return None

@@ -7,6 +7,7 @@ from apps.cells.models import CellStat
 
 CELLS_URL = "/api/v1/cells/"
 GAP_URL = "/api/v1/cells/gap/"
+ZONES_URL = "/api/v1/cells/zones/"
 
 
 @pytest.mark.django_db
@@ -66,3 +67,21 @@ def test_gap_view(auth_client, sample_cell_stat, ground_cell_stat):
 def test_gap_view_requires_auth(api_client):
     response = api_client.get(f"{GAP_URL}?altitude=60")
     assert response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_airspace_zones_endpoint(auth_client):
+    from apps.cells.models import AirspaceZone
+
+    AirspaceZone.objects.create(
+        name="Test VOHY Red Zone",
+        zone_type=AirspaceZone.ZONE_RED_NFZ,
+        geometry=Point(78.4675, 17.4531, srid=4326).buffer(0.04),
+        max_altitude_m=0,
+        rule_citation="DGCA Red Zone",
+    )
+    response = auth_client.get(f"{ZONES_URL}?bbox=77.5,16.5,79.5,18.5")
+    assert response.status_code == 200
+    assert response.data["type"] == "FeatureCollection"
+    assert len(response.data["features"]) >= 1
+    assert response.data["features"][0]["properties"]["zone_type"] == "RED_NFZ"

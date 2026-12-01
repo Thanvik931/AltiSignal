@@ -167,6 +167,9 @@ USE_TZ = True
 H3_RESOLUTION = env.int("H3_RESOLUTION", default=8)
 LINK_LOSS_RSRP_THRESHOLD = env.int("LINK_LOSS_RSRP_THRESHOLD", default=-110)
 GAP_THRESHOLD_DBM = env.int("GAP_THRESHOLD_DBM", default=10)
+USE_OLLAMA = env.bool("USE_OLLAMA", default=False)
+OLLAMA_URL = env("OLLAMA_URL", default="http://host.docker.internal:11434")
+OLLAMA_MODEL = env("OLLAMA_MODEL", default="qwen2.5:7b")
 
 # GDAL/GEOS paths (auto-detected in Docker)
 # If running locally on Windows, uncomment and adjust:

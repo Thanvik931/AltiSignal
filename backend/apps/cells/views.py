@@ -53,7 +53,7 @@ class CellStatListView(APIView):
         if altitude:
             qs = qs.filter(altitude_band=altitude)
 
-        serializer = CellStatSerializer(qs[:500], many=True)
+        serializer = CellStatSerializer(qs[:2000], many=True)
         return Response(serializer.data)
 
 
@@ -134,3 +134,48 @@ class GapView(APIView):
 
         gap_cells.sort(key=lambda x: x["delta_rsrp"], reverse=True)
         return Response(GapCellSerializer(gap_cells, many=True).data)
+
+
+class AirspaceZoneListView(APIView):
+    """
+    GET /api/v1/cells/zones/?bbox=lon1,lat1,lon2,lat2
+    Returns active DigitalSky-style AirspaceZone polygons as GeoJSON FeatureCollection.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        import json
+        from django.db.models import Q
+        from django.utils import timezone
+        from .models import AirspaceZone
+
+        now = timezone.now()
+        qs = (
+            AirspaceZone.objects.filter(is_active=True)
+            .filter(Q(starts_at__isnull=True) | Q(starts_at__lte=now))
+            .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=now))
+        )
+
+        bbox_param = request.query_params.get("bbox")
+        if bbox_param:
+            try:
+                parts = [float(p) for p in bbox_param.split(",")]
+                if len(parts) == 4:
+                    qs = qs.filter(geometry__intersects=Polygon.from_bbox(parts))
+            except Exception:
+                pass
+
+        features = []
+        for z in qs[:100]:
+            features.append({
+                "type": "Feature",
+                "id": z.id,
+                "geometry": json.loads(z.geometry.geojson),
+                "properties": {
+                    "name": z.name,
+                    "zone_type": z.zone_type,
+                    "max_altitude_m": z.max_altitude_m,
+                    "rule_citation": z.rule_citation,
+                },
+            })
+        return Response({"type": "FeatureCollection", "features": features})

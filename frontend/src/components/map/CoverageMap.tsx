@@ -11,6 +11,7 @@ import { RouteDrawer } from "@/components/map/RouteDrawer";
 import { DroneSimulator } from "@/components/map/DroneSimulator";
 import { useTheme } from "@/providers/ThemeProvider";
 import type {
+  AirspaceZoneFeature,
   AltitudeBand,
   CellStatFeature,
   GapCell,
@@ -22,8 +23,31 @@ import type {
 
 const DARK_BASEMAP_STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 const LIGHT_BASEMAP_STYLE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
-const INITIAL_CENTER: [number, number] = [78.4867, 17.385];
-const INITIAL_ZOOM = 10.5;
+const SATELLITE_BASEMAP_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    "esri-world-imagery": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics",
+    },
+  },
+  layers: [
+    {
+      id: "esri-world-imagery-layer",
+      type: "raster",
+      source: "esri-world-imagery",
+    },
+  ],
+};
+const INITIAL_CENTER: [number, number] = [78.9629, 20.5937];
+const INITIAL_ZOOM = 4.6;
+const ZONES_SOURCE_ID = "airspace-zones-src";
+const ZONES_FILL_LAYER_ID = "airspace-zones-fill";
+const ZONES_LINE_LAYER_ID = "airspace-zones-line";
 
 type HoverTooltip =
   | {
@@ -42,6 +66,8 @@ type HoverTooltip =
 interface CoverageMapProps {
   cellFeatures: CellStatFeature[];
   gapCells: GapCell[];
+  airspaceZones?: AirspaceZoneFeature[];
+  basemapMode?: "auto" | "satellite";
   showGapLayer: boolean;
   showRouteMode: boolean;
   showSimulator: boolean;
@@ -57,6 +83,8 @@ interface CoverageMapProps {
 export function CoverageMap({
   cellFeatures,
   gapCells,
+  airspaceZones = [],
+  basemapMode = "auto",
   showGapLayer,
   showRouteMode,
   showSimulator,
@@ -136,11 +164,93 @@ export function CoverageMap({
     };
   }, [emitBounds]);
 
-  // Switch basemap dynamically between Dark and Light modes
+  // Switch basemap dynamically between Dark, Light, and Esri Satellite modes
   useEffect(() => {
     if (!mapInstance) return;
+    if (basemapMode === "satellite") {
+      mapInstance.setStyle(SATELLITE_BASEMAP_STYLE);
+      return;
+    }
     mapInstance.setStyle(theme === "light" ? LIGHT_BASEMAP_STYLE : DARK_BASEMAP_STYLE);
-  }, [mapInstance, theme]);
+  }, [mapInstance, theme, basemapMode]);
+
+  // Render DigitalSky Red / Yellow / Notice AirspaceZone polygons and re-sync after style swaps
+  useEffect(() => {
+    if (!mapInstance) return;
+
+    const geojsonData: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: airspaceZones.map((zone) => ({
+        type: "Feature",
+        id: zone.id,
+        geometry: zone.geometry as unknown as GeoJSON.Geometry,
+        properties: zone.properties,
+      })),
+    };
+
+    const syncZones = () => {
+      if (!mapInstance.isStyleLoaded()) return;
+      const existingSource = mapInstance.getSource(ZONES_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+
+      if (existingSource) {
+        existingSource.setData(geojsonData);
+      } else {
+        mapInstance.addSource(ZONES_SOURCE_ID, {
+          type: "geojson",
+          data: geojsonData,
+        });
+      }
+
+      if (!mapInstance.getLayer(ZONES_FILL_LAYER_ID)) {
+        mapInstance.addLayer({
+          id: ZONES_FILL_LAYER_ID,
+          type: "fill",
+          source: ZONES_SOURCE_ID,
+          paint: {
+            "fill-color": [
+              "match",
+              ["get", "zone_type"],
+              "RED_NFZ",
+              "#ef4444",
+              "YELLOW_AUTH",
+              "#f59e0b",
+              "#a855f7",
+            ],
+            "fill-opacity": 0.14,
+          },
+        });
+      }
+
+      if (!mapInstance.getLayer(ZONES_LINE_LAYER_ID)) {
+        mapInstance.addLayer({
+          id: ZONES_LINE_LAYER_ID,
+          type: "line",
+          source: ZONES_SOURCE_ID,
+          paint: {
+            "line-color": [
+              "match",
+              ["get", "zone_type"],
+              "RED_NFZ",
+              "#ef4444",
+              "YELLOW_AUTH",
+              "#f59e0b",
+              "#a855f7",
+            ],
+            "line-width": 1.5,
+            "line-opacity": 0.75,
+          },
+        });
+      }
+    };
+
+    syncZones();
+    mapInstance.on("styledata", syncZones);
+    return () => {
+      mapInstance.off("styledata", syncZones);
+    };
+  }, [mapInstance, airspaceZones]);
 
   // Fly to user's GPS or global search destination
   useEffect(() => {

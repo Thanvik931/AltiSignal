@@ -12,6 +12,28 @@ export interface GeoJSONLineString {
   coordinates: [number, number][];
 }
 
+export interface GeoJSONPolygon {
+  type: "Polygon" | "MultiPolygon";
+  coordinates: number[][][] | number[][][][];
+}
+
+export interface AirspaceZoneFeature {
+  type: "Feature";
+  id: number | string;
+  geometry: GeoJSONPolygon;
+  properties: {
+    name: string;
+    zone_type: "RED_NFZ" | "YELLOW_AUTH" | "TEMP_NOTICE";
+    max_altitude_m: number;
+    rule_citation: string;
+  };
+}
+
+export interface AirspaceZonesResponse {
+  type: "FeatureCollection";
+  features: AirspaceZoneFeature[];
+}
+
 export interface CellStatProperties {
   h3_index: string;
   altitude_band: AltitudeBand | string;

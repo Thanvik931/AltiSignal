@@ -137,38 +137,50 @@ class Command(BaseCommand):
         ))
 
         if AirspaceZone.objects.count() == 0:
-            # Official DigitalSky-style concentric airport rings (derived from VOHY & VOHS perimeters)
-            vohy = Point(78.4675, 17.4531, srid=4326)  # Begumpet Airport (VOHY)
-            vohs = Point(78.4294, 17.2403, srid=4326)  # RGIA Shamshabad (VOHS)
-            zones = [
-                AirspaceZone(
-                    name="Begumpet Airport (VOHY) 0-5km Red Zone [Derived]",
-                    zone_type=AirspaceZone.ZONE_RED_NFZ,
-                    geometry=vohy.buffer(5.0 / 111.32),
-                    max_altitude_m=0,
-                    rule_citation="DGCA Drone Rules 2021 — Red Zone within 5 km of airport perimeter (derived)",
-                ),
-                AirspaceZone(
-                    name="Begumpet Airport (VOHY) 5-8km Yellow Zone [Derived]",
-                    zone_type=AirspaceZone.ZONE_YELLOW_AUTH,
-                    geometry=vohy.buffer(8.0 / 111.32).difference(vohy.buffer(5.0 / 111.32)),
-                    max_altitude_m=0,
-                    rule_citation="DGCA DigitalSky Airport Yellow [5-8] km — ATC permission required from 0 m AGL",
-                ),
-                AirspaceZone(
-                    name="Begumpet Airport (VOHY) 8-12km Yellow >60m [Derived]",
-                    zone_type=AirspaceZone.ZONE_YELLOW_AUTH,
-                    geometry=vohy.buffer(12.0 / 111.32).difference(vohy.buffer(8.0 / 111.32)),
-                    max_altitude_m=60,
-                    rule_citation="DGCA DigitalSky Airport Yellow [8-12] km — Green up to 60 m (200 ft), ATC required above 60 m",
-                ),
-                AirspaceZone(
-                    name="RGIA Shamshabad (VOHS) 0-5km Red Zone [Derived]",
-                    zone_type=AirspaceZone.ZONE_RED_NFZ,
-                    geometry=vohs.buffer(5.0 / 111.32),
-                    max_altitude_m=0,
-                    rule_citation="DGCA Drone Rules 2021 — Red Zone within 5 km of RGIA perimeter (derived)",
-                ),
+            # Official DigitalSky-style concentric airport rings across major Indian airports
+            airports = [
+                ("Begumpet Airport (VOHY)", 78.4675, 17.4531, True),
+                ("RGIA Shamshabad (VOHS)", 78.4294, 17.2403, False),
+                ("Kempegowda Intl (VOBL)", 77.7066, 13.1986, True),
+                ("CSMIA Mumbai (VABB)", 72.8656, 19.0896, False),
+                ("IGI Delhi (VIDP)", 77.1000, 28.5562, True),
+                ("Chennai Intl (VOMM)", 80.1636, 12.9941, False),
+                ("Netaji Subhas Kolkata (VECC)", 88.4467, 22.6547, False),
+                ("Vijayawada Airport (VOBZ)", 80.7968, 16.5304, False),
+                ("Sardar Vallabhbhai Ahmedabad (VAAH)", 72.6347, 23.0772, False),
+            ]
+            zones = []
+            for label, lon, lat, include_outer_rings in airports:
+                pt = Point(lon, lat, srid=4326)
+                zones.append(
+                    AirspaceZone(
+                        name=f"{label} 0-5km Red Zone [Derived]",
+                        zone_type=AirspaceZone.ZONE_RED_NFZ,
+                        geometry=pt.buffer(5.0 / 111.32),
+                        max_altitude_m=0,
+                        rule_citation=f"DGCA Drone Rules 2021 — Red Zone within 5 km of {label} perimeter (derived)",
+                    )
+                )
+                if include_outer_rings:
+                    zones.append(
+                        AirspaceZone(
+                            name=f"{label} 5-8km Yellow Zone [Derived]",
+                            zone_type=AirspaceZone.ZONE_YELLOW_AUTH,
+                            geometry=pt.buffer(8.0 / 111.32).difference(pt.buffer(5.0 / 111.32)),
+                            max_altitude_m=0,
+                            rule_citation=f"DGCA DigitalSky Airport Yellow [5-8] km ({label}) — ATC permission required from 0 m AGL",
+                        )
+                    )
+                    zones.append(
+                        AirspaceZone(
+                            name=f"{label} 8-12km Yellow >60m [Derived]",
+                            zone_type=AirspaceZone.ZONE_YELLOW_AUTH,
+                            geometry=pt.buffer(12.0 / 111.32).difference(pt.buffer(8.0 / 111.32)),
+                            max_altitude_m=60,
+                            rule_citation=f"DGCA DigitalSky Airport Yellow [8-12] km ({label}) — Green up to 60 m (200 ft), ATC required above 60 m",
+                        )
+                    )
+            zones.append(
                 AirspaceZone(
                     name="Gachibowli Temporary VIP Notice [Sample]",
                     zone_type=AirspaceZone.ZONE_TEMP_NOTICE,
@@ -177,8 +189,8 @@ class Command(BaseCommand):
                     rule_citation="Sample Temporary Notice — restricted above 30 m AGL during active window",
                     starts_at=datetime.now(timezone.utc) - timedelta(hours=2),
                     ends_at=datetime.now(timezone.utc) + timedelta(hours=12),
-                ),
-            ]
+                )
+            )
             AirspaceZone.objects.bulk_create(zones)
             self.stdout.write(f"   Seeded {len(zones)} DigitalSky-style AirspaceZone rings.")
 

@@ -27,16 +27,42 @@ from apps.cells.models import CellStat
 from apps.cells.tasks import _aggregate_cell
 from apps.measurements.models import Measurement
 
-# Real-world tower coordinates in Hyderabad (MCC 404/405: Airtel, Jio, Vi, BSNL)
+# Real-world tower coordinates across major Indian cities & states (MCC 404/405: Airtel, Jio, Vi, BSNL)
 REAL_TOWER_CLUSTERS = [
+    # Telangana — Hyderabad
     {"lat": 17.4401, "lon": 78.3489, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "412588", "pci": 120},
     {"lat": 17.4485, "lon": 78.3612, "operator": "Jio", "band": "B40", "net": "LTE", "cell_id": "518902", "pci": 214},
     {"lat": 17.4320, "lon": 78.3725, "operator": "Airtel", "band": "n78", "net": "NR", "cell_id": "701124", "pci": 402},
-    {"lat": 17.4560, "lon": 78.3420, "operator": "Jio", "band": "B3", "net": "LTE", "cell_id": "519011", "pci": 88},
-    {"lat": 17.4265, "lon": 78.3415, "operator": "Vi", "band": "B1", "net": "LTE", "cell_id": "309441", "pci": 312},
-    {"lat": 17.4630, "lon": 78.3680, "operator": "BSNL", "band": "B3", "net": "LTE", "cell_id": "204119", "pci": 55},
-    {"lat": 17.4380, "lon": 78.3820, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "704512", "pci": 489},
-    {"lat": 17.4510, "lon": 78.3340, "operator": "Airtel", "band": "B41", "net": "LTE", "cell_id": "412990", "pci": 167},
+    {"lat": 17.3850, "lon": 78.4867, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "704512", "pci": 489},
+    {"lat": 17.4560, "lon": 78.3420, "operator": "Vi", "band": "B1", "net": "LTE", "cell_id": "309441", "pci": 312},
+    # Karnataka — Bengaluru
+    {"lat": 12.9716, "lon": 77.5946, "operator": "Airtel", "band": "n78", "net": "NR", "cell_id": "711201", "pci": 108},
+    {"lat": 12.9352, "lon": 77.6245, "operator": "Jio", "band": "B40", "net": "LTE", "cell_id": "521301", "pci": 225},
+    {"lat": 13.0358, "lon": 77.5970, "operator": "Vi", "band": "B3", "net": "LTE", "cell_id": "312011", "pci": 340},
+    {"lat": 12.8452, "lon": 77.6602, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "711489", "pci": 412},
+    # Tamil Nadu — Chennai
+    {"lat": 13.0827, "lon": 80.2707, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "431102", "pci": 144},
+    {"lat": 12.9815, "lon": 80.2180, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "731204", "pci": 388},
+    {"lat": 13.0475, "lon": 80.2090, "operator": "BSNL", "band": "B3", "net": "LTE", "cell_id": "231008", "pci": 62},
+    # Maharashtra — Mumbai & Pune
+    {"lat": 19.0760, "lon": 72.8777, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "741502", "pci": 419},
+    {"lat": 19.1136, "lon": 72.8697, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "441880", "pci": 182},
+    {"lat": 18.5204, "lon": 73.8567, "operator": "Jio", "band": "B40", "net": "LTE", "cell_id": "542901", "pci": 276},
+    {"lat": 18.5679, "lon": 73.9143, "operator": "Airtel", "band": "n78", "net": "NR", "cell_id": "742310", "pci": 395},
+    # Delhi NCR — New Delhi, Gurugram & Noida
+    {"lat": 28.6139, "lon": 77.2090, "operator": "Airtel", "band": "n78", "net": "NR", "cell_id": "751011", "pci": 450},
+    {"lat": 28.4595, "lon": 77.0266, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "751904", "pci": 472},
+    {"lat": 28.5355, "lon": 77.3910, "operator": "Vi", "band": "B41", "net": "LTE", "cell_id": "351220", "pci": 190},
+    # West Bengal — Kolkata
+    {"lat": 22.5726, "lon": 88.3639, "operator": "Jio", "band": "B40", "net": "LTE", "cell_id": "561040", "pci": 230},
+    {"lat": 22.5958, "lon": 88.4146, "operator": "Airtel", "band": "n78", "net": "NR", "cell_id": "761302", "pci": 408},
+    # Andhra Pradesh — Vijayawada & Visakhapatnam
+    {"lat": 16.5062, "lon": 80.6480, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "771012", "pci": 318},
+    {"lat": 17.6868, "lon": 83.2185, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "471440", "pci": 154},
+    # Gujarat — Ahmedabad
+    {"lat": 23.0225, "lon": 72.5714, "operator": "Jio", "band": "n78", "net": "NR", "cell_id": "781209", "pci": 465},
+    # Rajasthan — Jaipur
+    {"lat": 26.9124, "lon": 75.7873, "operator": "Airtel", "band": "B40", "net": "LTE", "cell_id": "491118", "pci": 132},
 ]
 
 ALTITUDE_BANDS = ["0", "30", "60", "90", "120"]

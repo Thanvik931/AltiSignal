@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useMapBounds } from "@/hooks/useMapBounds";
 import { useCellStats } from "@/hooks/useCellStats";
 import { useGapCells } from "@/hooks/useGapCells";
+import { useAirspaceZones } from "@/hooks/useAirspaceZones";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { ThemeToggleButton } from "@/providers/ThemeProvider";
 import { CoverageMap } from "@/components/map/CoverageMap";
@@ -26,6 +27,7 @@ export default function MapPage() {
   const [showGapLayer, setShowGapLayer] = useState<boolean>(false);
   const [showRouteMode, setShowRouteMode] = useState<boolean>(false);
   const [showSimulator, setShowSimulator] = useState<boolean>(false);
+  const [basemapMode, setBasemapMode] = useState<"auto" | "satellite">("auto");
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [routeRiskResult, setRouteRiskResult] = useState<RouteRiskResponse | null>(null);
@@ -36,7 +38,6 @@ export default function MapPage() {
   const [flyTarget, setFlyTarget] = useState<{ lng: number; lat: number; zoom?: number } | null>(
     null
   );
-  const autoCenteredRef = useRef(false);
 
   // Open sidebar by default on desktop only
   useEffect(() => {
@@ -53,16 +54,9 @@ export default function MapPage() {
     }
   }, [isAuthenticated, isLoading, locationPermission, requestLocation, router]);
 
-  // Auto-fly to user's actual GPS location once granted (global-first UX)
-  useEffect(() => {
-    if (userLocation && !autoCenteredRef.current) {
-      autoCenteredRef.current = true;
-      setFlyTarget({ lng: userLocation.lng, lat: userLocation.lat, zoom: 12.2 });
-    }
-  }, [userLocation]);
-
   const cellStatsQuery = useCellStats(mapBounds, altitudeBand, isAuthenticated);
   const gapCellsQuery = useGapCells(mapBounds, altitudeBand, isAuthenticated && showGapLayer);
+  const airspaceZonesQuery = useAirspaceZones(mapBounds, isAuthenticated);
   const liveUpdates = useLiveUpdates(isAuthenticated);
 
   async function handleGlobalSearch(event: React.FormEvent<HTMLFormElement>) {
@@ -105,6 +99,7 @@ export default function MapPage() {
 
   const cellFeatures = cellStatsQuery.data?.features ?? [];
   const gapCells = showGapLayer ? (gapCellsQuery.data ?? []) : [];
+  const airspaceZones = airspaceZonesQuery.data?.features ?? [];
 
   function handleAltitudeChange(nextAltitude: AltitudeBand) {
     setAltitudeBand(nextAltitude);
@@ -119,6 +114,8 @@ export default function MapPage() {
       <CoverageMap
         cellFeatures={cellFeatures}
         gapCells={gapCells}
+        airspaceZones={airspaceZones}
+        basemapMode={basemapMode}
         showGapLayer={showGapLayer}
         showRouteMode={showRouteMode}
         showSimulator={showSimulator}
@@ -210,6 +207,23 @@ export default function MapPage() {
           </button>
 
           <ThemeToggleButton />
+
+          <button
+            type="button"
+            data-testid="satellite-toggle"
+            onClick={() =>
+              setBasemapMode((prev) => (prev === "satellite" ? "auto" : "satellite"))
+            }
+            aria-pressed={basemapMode === "satellite"}
+            title="Toggle Esri World Imagery satellite basemap"
+            className={`glass-panel inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition ${
+              basemapMode === "satellite"
+                ? "border-signalCyan bg-signalCyan text-darkBg"
+                : "text-slate-700 hover:border-signalCyan dark:text-slate-200"
+            }`}
+          >
+            <span>Satellite</span>
+          </button>
 
           <button
             type="button"

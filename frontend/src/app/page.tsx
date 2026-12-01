@@ -8,27 +8,27 @@ import { ThemeToggleButton } from "@/providers/ThemeProvider";
 const WORKFLOW_STEPS = [
   {
     step: "01",
-    title: "Capture 1 Hz RF + Barometer Data",
+    title: "Sign In & Open Country-Wide Map",
     description:
-      "Contributors fly or walk with the Kotlin Android agent, recording RSRP, RSRQ, SINR, Cell ID, PCI, and relative barometric altitude.",
+      "Create an operator account, allow GPS location if desired, and explore H3 cellular coverage plus DGCA DigitalSky Red/Yellow airport rings across major Indian cities.",
   },
   {
     step: "02",
-    title: "Aggregate into 3D H3 Hex Grids",
+    title: "Switch Satellite View & Altitude Bands",
     description:
-      "Measurements are validated, indexed into Uber H3 resolution-8 hexagons in PostGIS, and bucketed into 0m, 30m, 60m, 90m, and 120m bands.",
+      "Toggle Dark, Light, or Esri World Imagery Satellite in the top bar, slide between 0m and 120m AGL, and enable Gap View to expose aerial dead zones.",
   },
   {
     step: "03",
-    title: "Inspect Altitude & Coverage Gaps",
+    title: "Plan Flight Route & Ask Copilot",
     description:
-      "Drag the altitude slider to see signal degradation above rooftop level and toggle Gap View to expose hidden aerial dead zones.",
+      "Draw waypoints on the map for an XGBoost RF link-loss + DigitalSky airspace verdict, or open Copilot for grounded DGCA & 3GPP guidance.",
   },
   {
     step: "04",
-    title: "Predict Drone Route Risk",
+    title: "Pair Laptop Map with Mobile Controller",
     description:
-      "Draw any planned flight path on the map to get per-segment link-loss probabilities powered by 3GPP TR 36.777 + XGBoost.",
+      "Start Simulator on your laptop, scan the QR code with your phone to open /controller, and pilot the drone from mobile while watching live telemetry on the laptop map.",
   },
 ];
 
@@ -108,11 +108,11 @@ export default function HomePage() {
               <span className="inline-flex items-center gap-2 rounded-full border border-signalCyan/30 bg-signalCyan/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-signalCyan">
                 Altitude-Aware 4G / 5G Telemetry
               </span>
-              <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
+              <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
                 Ground signal maps lie to{" "}
-                <span className="text-signalCyan">drone operators.</span>
+                <span className="text-cyan-700 dark:text-signalCyan">drone operators.</span>
               </h1>
-              <p className="mt-4 text-base leading-relaxed text-slate-300 sm:text-lg">
+              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
                 Cellular towers are tilted toward the ground. A corridor with full bars on your
                 phone at 0 m can drop into a dead zone at 90 m AGL. AltiSignal crowdsources real
                 altitude-tagged RF measurements and predicts link-loss risk before takeoff.
@@ -127,7 +127,7 @@ export default function HomePage() {
                 </Link>
                 <Link
                   href="/login"
-                  className="rounded-xl border border-darkBorder bg-darkSurface px-6 py-3 text-sm font-semibold text-slate-200 transition hover:border-signalCyan/60"
+                  className="rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 transition hover:border-signalCyan/60 dark:border-darkBorder dark:bg-darkSurface dark:text-slate-200"
                 >
                   {isAuthenticated ? "Switch Account" : "Operator Sign In"}
                 </Link>
@@ -182,23 +182,27 @@ export default function HomePage() {
             </div>
 
             <div className="order-1 lg:order-2">
-              <h2 className="text-2xl font-bold text-white sm:text-3xl">
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white sm:text-3xl">
                 How to Use AltiSignal
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
-                Designed for both desktop flight planners and field operators on mobile devices.
+              <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
+                Built as a two-screen flight console: plan routes &amp; inspect airspace on your laptop, then fly from your phone.
               </p>
 
               <div className="mt-6 space-y-4">
                 {WORKFLOW_STEPS.map((item) => (
                   <div
                     key={item.step}
-                    className="flex gap-4 rounded-xl border border-darkBorder bg-darkSurface/70 p-4"
+                    className="flex gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-darkBorder dark:bg-darkSurface/70"
                   >
-                    <span className="font-mono text-sm font-bold text-signalCyan">{item.step}</span>
+                    <span className="font-mono text-sm font-bold text-cyan-700 dark:text-signalCyan">
+                      {item.step}
+                    </span>
                     <div>
-                      <h3 className="text-sm font-semibold text-white">{item.title}</h3>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                         {item.description}
                       </p>
                     </div>

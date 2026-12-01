@@ -1,4 +1,5 @@
 import type {
+  AirspaceZonesResponse,
   AltitudeBand,
   CellStatsResponse,
   ContributorProfile,
@@ -216,6 +217,15 @@ export async function fetchGapCells(bbox: MapBounds, altitude: AltitudeBand): Pr
     altitude,
   });
   return apiFetch<GapCell[]>(`/api/v1/cells/gap/?${params.toString()}`, {
+    method: "GET",
+  });
+}
+
+export async function fetchAirspaceZones(
+  bbox?: MapBounds
+): Promise<AirspaceZonesResponse> {
+  const qs = bbox ? `?bbox=${encodeURIComponent(formatBboxParam(bbox))}` : "";
+  return apiFetch<AirspaceZonesResponse>(`/api/v1/cells/zones/${qs}`, {
     method: "GET",
   });
 }
