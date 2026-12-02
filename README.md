@@ -65,7 +65,7 @@ flowchart LR
 | **Database & Queue** | PostgreSQL 16 + PostGIS 3.4, Redis 7, Celery 5.4, `django-celery-beat` |
 | **ML & Geospatial** | XGBoost 2.1, scikit-learn 1.5, pandas, NumPy, GeoPandas, Shapely, `h3` |
 | **Mobile Agent** | Kotlin 1.9, Jetpack Compose, Material 3, Room 2.6, Retrofit 2, OkHttp, WorkManager, `TelephonyManager`, `FusedLocationProviderClient` |
-| **Testing & DevOps** | `pytest` (33 tests), Playwright E2E (7 tests), Docker & Docker Compose, GitHub Actions CI, Vercel |
+| **Testing & DevOps** | `pytest` (35 tests), Playwright E2E (7 tests), Docker & Docker Compose (`docker-compose.prod.yml`), GitHub Actions CI, Vercel |
 
 ---
 
@@ -81,6 +81,8 @@ flowchart LR
 2. **Build and start all 5 services (`postgres`, `redis`, `backend`, `celery-worker`, `frontend`):**
    ```bash
    docker compose up --build -d
+   # For production Gunicorn + WhiteNoise mode:
+   # docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
    ```
 
 3. **Run migrations, seed sample data + airspace zones, import real-tower dataset, and train XGBoost:**
@@ -120,14 +122,17 @@ Interactive OpenAPI docs are served at `/api/docs/` and `/api/redoc/`:
 - `GET /api/v1/measurements/stream/` — Server-Sent Events (SSE) stream for live map updates
 - `GET /api/v1/cells/?bbox=&altitude=` — GeoJSON `FeatureCollection` of H3 cell statistics
 - `GET /api/v1/cells/gap/?bbox=&altitude=` — Ground-vs-altitude coverage gap cells
+- `GET /api/v1/cells/zones/?bbox=` — Active DGCA DigitalSky & Military restricted `AirspaceZone` GeoJSON polygons
 - `POST /api/v1/predictions/route-risk/` — Segment-by-segment RF link-loss prediction
 - `POST /api/v1/predictions/mission-brief/` — Combined RF link-loss + PostGIS `AirspaceZone` intersection + Safe-Altitude recommendation
+- `POST /api/v1/predictions/rag-ask/` — Grounded RAG Flight Copilot with DGCA/3GPP citations and optional Ollama synthesis
+- `POST /api/v1/predictions/drone/session/` & `/drone/<id>/control/` & `/drone/<id>/live/` — QR-paired laptop-to-mobile UAV flight session, telemetry, and military-zone breach alerts
 
 ---
 
 ## Security Architecture
 
-- **Zero Browser Token Exposure:** Web authentication uses **`HttpOnly` JWT cookies** (`altisignal_access`, `altisignal_refresh`) with `credentials: "include"` — zero tokens in `localStorage` or URLs.
+- **Zero Browser Token Exposure & Branded Cookies:** Web authentication uses **`HttpOnly` JWT cookies** (`altisignal_access`, `altisignal_refresh`), branded CSRF/session cookies (`altisignal_csrf`, `altisignal_session`), and consent-gated preference cookies (`altisignal_consent`, `altisignal_prefs`) with `credentials: "include"` — zero tokens in `localStorage` or URLs.
 - **Mobile Hardening:** Android stores tokens in AES-256-GCM `EncryptedSharedPreferences`, enforces TLS via `network_security_config.xml`, disables ADB backup (`allowBackup="false"`), strips debug logs, and enables R8/ProGuard minification.
 - **API & Transport Hardening:** Scoped DRF rate limiting (`login: 20/min`, `register: 30/min`, `uploads: 120/min`, `user: 2000/hr`), `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS + SSL redirect in production, and `.gitignore` blocking all `.env`, `.keystore`, and key files.
 - **Advisory Disclaimer:** All RF predictions and airspace checks are advisory decision-support tools. Operators must comply with local aviation authorities (e.g., DGCA) and perform independent pre-flight checks.
@@ -137,7 +142,7 @@ Interactive OpenAPI docs are served at `/api/docs/` and `/api/redoc/`:
 ## Testing
 
 ```bash
-# Backend unit & integration tests (29 tests against PostGIS + Redis)
+# Backend unit & integration tests (35 tests against PostGIS + Redis)
 docker compose exec backend pytest --tb=short -v
 
 # Frontend TypeScript, ESLint & Playwright E2E
