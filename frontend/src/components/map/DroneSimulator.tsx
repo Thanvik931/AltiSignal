@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import maplibregl from "maplibre-gl";
 import QRCode from "qrcode";
+import { useAuth } from "@/hooks/useAuth";
 import { createDroneSession, fetchDroneLive } from "@/lib/api";
 import type { AltitudeBand, CellStatFeature, DroneLiveState } from "@/types";
 
@@ -26,6 +27,7 @@ export function DroneSimulator({
   altitudeBand,
   onClose,
 }: DroneSimulatorProps) {
+  const { userLocation } = useAuth();
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const [session, setSession] = useState<DroneLiveState | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
@@ -54,13 +56,35 @@ export function DroneSimulator({
     }
 
     let cancelled = false;
-    const center = map.getCenter();
+
+    const resolveStartCoords = (): Promise<{ lat: number; lng: number }> => {
+      if (userLocation) {
+        return Promise.resolve({ lat: userLocation.lat, lng: userLocation.lng });
+      }
+      if (typeof navigator !== "undefined" && "geolocation" in navigator) {
+        return new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+            () => {
+              const center = map.getCenter();
+              resolve({ lat: center.lat, lng: center.lng });
+            },
+            { enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 }
+          );
+        });
+      }
+      const center = map.getCenter();
+      return Promise.resolve({ lat: center.lat, lng: center.lng });
+    };
 
     void (async () => {
       try {
-        const created = await createDroneSession(center.lat, center.lng, Number(altitudeBand));
+        const coords = await resolveStartCoords();
+        if (cancelled) return;
+        const created = await createDroneSession(coords.lat, coords.lng, Number(altitudeBand));
         if (cancelled) return;
         setSession(created);
+        map.flyTo({ center: [created.lng, created.lat], zoom: 14.2, duration: 800 });
 
         const el = document.createElement("div");
         el.className =
@@ -82,7 +106,7 @@ export function DroneSimulator({
       markerRef.current?.remove();
       markerRef.current = null;
     };
-  }, [isActive, map, altitudeBand]);
+  }, [isActive, map, altitudeBand, userLocation]);
 
   // Build reachable LAN URL & QR code (replaces localhost with Laptop LAN IP so phone can connect)
   useEffect(() => {

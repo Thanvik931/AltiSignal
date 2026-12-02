@@ -46,18 +46,18 @@ export function AltitudeSlider({ value, onChange }: AltitudeSliderProps) {
     <section
       data-testid="altitude-slider"
       aria-label="Altitude band selector"
-      className="glass-panel flex flex-col items-center gap-3 rounded-2xl px-3 py-3.5 text-slate-100"
+      className="glass-panel flex flex-col items-center gap-3 rounded-2xl px-3 py-3.5 text-[#111418] dark:text-slate-100"
     >
       <div className="flex flex-col items-center text-center">
         <label
           htmlFor={sliderId}
-          className="text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+          className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
         >
           Altitude
         </label>
         <output
           htmlFor={sliderId}
-          className="mt-0.5 font-mono text-sm font-bold text-signalCyan"
+          className="mt-0.5 font-mono text-sm font-bold text-sky-700 dark:text-signalCyan"
         >
           {value}m
         </output>
@@ -70,7 +70,7 @@ export function AltitudeSlider({ value, onChange }: AltitudeSliderProps) {
           {/* Base rail line aligned between top (120m) and bottom (0m) stops */}
           <div
             aria-hidden="true"
-            className="absolute bottom-[10%] left-1/2 top-[10%] w-1 -translate-x-1/2 rounded-full bg-darkBorder"
+            className="absolute bottom-[10%] left-1/2 top-[10%] w-1 -translate-x-1/2 rounded-full bg-slate-300 dark:bg-darkBorder"
           />
 
           {/* Active cyan fill from bottom up to active altitude */}
@@ -91,7 +91,7 @@ export function AltitudeSlider({ value, onChange }: AltitudeSliderProps) {
                 <span
                   key={band}
                   className={`h-2 w-2 rounded-full transition-colors ${
-                    isActive ? "bg-signalCyan" : "bg-slate-600"
+                    isActive ? "bg-signalCyan" : "bg-slate-400 dark:bg-slate-600"
                   }`}
                 />
               );
@@ -102,7 +102,7 @@ export function AltitudeSlider({ value, onChange }: AltitudeSliderProps) {
           <div
             aria-hidden="true"
             style={{ top: `${centerPercent}%` }}
-            className="pointer-events-none absolute left-1/2 z-10 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-cyan-200/80 bg-signalCyan shadow-[0_0_14px_rgba(0,229,255,0.65)] transition-[top] duration-300 ease-out motion-reduce:transition-none"
+            className="pointer-events-none absolute left-1/2 z-10 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-signalCyan shadow-sm transition-[top] duration-300 ease-out motion-reduce:transition-none dark:border-darkBg"
           >
             <DroneMarkerIcon />
           </div>

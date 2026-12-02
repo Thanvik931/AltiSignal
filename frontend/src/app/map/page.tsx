@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useMapBounds } from "@/hooks/useMapBounds";
@@ -162,15 +163,19 @@ export default function MapPage() {
             </svg>
           </button>
 
-          <div className="glass-panel hidden h-9 shrink-0 items-center gap-2 rounded-xl px-3 sm:flex">
+          <Link
+            href="/"
+            title="Back to AltiSignal Home"
+            className="glass-panel hidden h-9 shrink-0 items-center gap-2 rounded-xl px-3 transition hover:border-signalCyan sm:flex"
+          >
             <span className="h-2 w-2 rounded-full bg-signalCyan" />
-            <span className="text-xs font-bold tracking-tight text-cyan-700 dark:text-signalCyan">
+            <span className="font-headline text-xs font-bold tracking-tight text-sky-700 dark:text-signalCyan">
               AltiSignal
             </span>
             <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
               {altitudeBand}m
             </span>
-          </div>
+          </Link>
 
           <form onSubmit={handleGlobalSearch} className="min-w-0 flex-1 max-w-xs">
             <input
