@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError, registerUser } from "@/lib/api";
+import { AuthShell } from "@/components/ui/AuthShell";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -86,75 +87,69 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-darkBg px-4 py-10">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,rgba(0,229,255,0.12),transparent_55%)]"
-      />
+    <AuthShell mode="register">
+      <div className="mb-5">
+        <h1 className="font-headline text-2xl font-bold tracking-tight">
+          Create Contributor Account
+        </h1>
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+          Register your pilot profile and mobile number for restricted-zone breach alerts.
+        </p>
+      </div>
 
-      <div className="relative w-full max-w-md rounded-2xl border border-darkBorder bg-darkSurface/95 p-7 shadow-2xl backdrop-blur-md sm:p-8">
-        <div className="mb-6 text-center">
-          <Link href="/" className="inline-block text-2xl font-bold tracking-tight text-signalCyan">
-            AltiSignal
-          </Link>
-          <h1 className="mt-2 text-lg font-semibold text-slate-100">Create Contributor Account</h1>
-          <p className="mt-1 text-xs text-slate-400">
-            Join the crowdsourced aerial RF coverage network
-          </p>
+      <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+        {error && (
+          <div
+            id={errorId}
+            role="alert"
+            aria-live="assertive"
+            className="rounded-lg border border-signalRed/50 bg-signalRed/10 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:text-rose-200"
+          >
+            {error}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor={usernameId} className="font-mono text-[11px] font-medium uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            Username <span aria-hidden="true" className="text-signalCyan">*</span>
+          </label>
+          <input
+            id={usernameId}
+            name="username"
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            placeholder="e.g. drone_pilot_01"
+            className="min-h-[44px] w-full rounded-lg border border-[#d9d5cc] bg-[#f6f5f1] px-3.5 py-2 text-sm placeholder-slate-400 focus:border-signalCyan focus:outline-none dark:border-darkBorder dark:bg-darkBg dark:text-slate-100"
+          />
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {error && (
-            <div
-              id={errorId}
-              role="alert"
-              aria-live="assertive"
-              className="rounded-lg border border-signalRed/50 bg-signalRed/10 px-3.5 py-2.5 text-sm text-rose-200"
-            >
-              {error}
-            </div>
-          )}
+        <div className="flex flex-col gap-1">
+          <label htmlFor={emailId} className="font-mono text-[11px] font-medium uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            Email <span aria-hidden="true" className="text-signalCyan">*</span>
+          </label>
+          <input
+            id={emailId}
+            name="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+            placeholder="pilot@example.com"
+            className="min-h-[44px] w-full rounded-lg border border-[#d9d5cc] bg-[#f6f5f1] px-3.5 py-2 text-sm placeholder-slate-400 focus:border-signalCyan focus:outline-none dark:border-darkBorder dark:bg-darkBg dark:text-slate-100"
+          />
+        </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={usernameId} className="text-sm font-medium text-slate-200">
-              Username <span aria-hidden="true" className="text-signalCyan">*</span>
-            </label>
-            <input
-              id={usernameId}
-              name="username"
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="username"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              placeholder="e.g. drone_pilot_01"
-              className="min-h-[46px] w-full rounded-lg border border-darkBorder bg-darkBg px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-signalCyan focus:outline-none"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={emailId} className="text-sm font-medium text-slate-200">
-              Email <span aria-hidden="true" className="text-signalCyan">*</span>
-            </label>
-            <input
-              id={emailId}
-              name="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              required
-              placeholder="pilot@example.com"
-              className="min-h-[46px] w-full rounded-lg border border-darkBorder bg-darkBg px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-signalCyan focus:outline-none"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={phoneId} className="text-sm font-medium text-slate-200">
-              Mobile Number <span className="text-xs text-slate-500">(for airspace alerts)</span>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={phoneId} className="font-mono text-[11px] font-medium uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              Mobile Number
             </label>
             <input
               id={phoneId}
@@ -164,13 +159,13 @@ export default function RegisterPage() {
               onChange={(e) => setPhoneNumber(e.target.value)}
               autoComplete="tel"
               placeholder="+91 98765 43210"
-              className="min-h-[46px] w-full rounded-lg border border-darkBorder bg-darkBg px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-signalCyan focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg border border-[#d9d5cc] bg-[#f6f5f1] px-3.5 py-2 text-sm placeholder-slate-400 focus:border-signalCyan focus:outline-none dark:border-darkBorder dark:bg-darkBg dark:text-slate-100"
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={orgId} className="text-sm font-medium text-slate-200">
-              Organisation <span className="text-xs text-slate-500">(optional)</span>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={orgId} className="font-mono text-[11px] font-medium uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              Organisation
             </label>
             <input
               id={orgId}
@@ -178,13 +173,15 @@ export default function RegisterPage() {
               type="text"
               value={organisation}
               onChange={(e) => setOrganisation(e.target.value)}
-              placeholder="e.g. KL University / Drone Lab"
-              className="min-h-[46px] w-full rounded-lg border border-darkBorder bg-darkBg px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-signalCyan focus:outline-none"
+              placeholder="Drone Ops Lab"
+              className="min-h-[44px] w-full rounded-lg border border-[#d9d5cc] bg-[#f6f5f1] px-3.5 py-2 text-sm placeholder-slate-400 focus:border-signalCyan focus:outline-none dark:border-darkBorder dark:bg-darkBg dark:text-slate-100"
             />
           </div>
+        </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={passwordId} className="text-sm font-medium text-slate-200">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={passwordId} className="font-mono text-[11px] font-medium uppercase tracking-wider text-slate-700 dark:text-slate-300">
               Password <span aria-hidden="true" className="text-signalCyan">*</span>
             </label>
             <div className="relative">
@@ -196,23 +193,23 @@ export default function RegisterPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
                 required
-                placeholder="Minimum 8 characters"
-                className="min-h-[46px] w-full rounded-lg border border-darkBorder bg-darkBg py-2 pl-3.5 pr-12 text-sm text-slate-100 placeholder-slate-500 focus:border-signalCyan focus:outline-none"
+                placeholder="Min 8 chars"
+                className="min-h-[44px] w-full rounded-lg border border-[#d9d5cc] bg-[#f6f5f1] py-2 pl-3.5 pr-12 text-sm placeholder-slate-400 focus:border-signalCyan focus:outline-none dark:border-darkBorder dark:bg-darkBg dark:text-slate-100"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute inset-y-0 right-0 flex min-w-[44px] items-center justify-center text-xs text-slate-400 hover:text-slate-200"
+                className="absolute inset-y-0 right-0 flex min-w-[44px] items-center justify-center font-mono text-[11px] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               >
                 {showPassword ? "Hide" : "Show"}
               </button>
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={password2Id} className="text-sm font-medium text-slate-200">
-              Confirm Password <span aria-hidden="true" className="text-signalCyan">*</span>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={password2Id} className="font-mono text-[11px] font-medium uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              Confirm <span aria-hidden="true" className="text-signalCyan">*</span>
             </label>
             <input
               id={password2Id}
@@ -222,27 +219,27 @@ export default function RegisterPage() {
               onChange={(e) => setPassword2(e.target.value)}
               autoComplete="new-password"
               required
-              placeholder="Re-enter password"
-              className="min-h-[46px] w-full rounded-lg border border-darkBorder bg-darkBg px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-signalCyan focus:outline-none"
+              placeholder="Repeat password"
+              className="min-h-[44px] w-full rounded-lg border border-[#d9d5cc] bg-[#f6f5f1] px-3.5 py-2 text-sm placeholder-slate-400 focus:border-signalCyan focus:outline-none dark:border-darkBorder dark:bg-darkBg dark:text-slate-100"
             />
           </div>
+        </div>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-signalCyan px-4 py-2.5 text-sm font-semibold text-darkBg transition-all hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSubmitting ? "Creating account..." : "Create Account"}
-          </button>
-        </form>
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="mt-2 min-h-[46px] w-full rounded-lg bg-signalCyan px-4 py-2.5 font-headline text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isSubmitting ? "Creating Operator..." : "Authorize & Create Account"}
+        </button>
 
-        <p className="mt-5 text-center text-xs text-slate-400">
-          Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-signalCyan hover:underline">
-            Sign in
+        <p className="pt-1 text-center text-xs text-slate-600 dark:text-slate-400">
+          Already registered?{" "}
+          <Link href="/login" className="font-semibold text-sky-700 hover:underline dark:text-signalCyan">
+            Sign In
           </Link>
         </p>
-      </div>
-    </main>
+      </form>
+    </AuthShell>
   );
 }

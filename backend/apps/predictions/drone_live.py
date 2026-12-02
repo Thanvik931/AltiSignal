@@ -6,12 +6,37 @@ to steer a simulated drone in real time while the laptop (/map) tracks
 its GPS position, altitude, RF RSRP, and DigitalSky airspace status.
 """
 import hashlib
+import json
 import logging
 import math
 import secrets
+import urllib.request
 from datetime import timedelta
 
 logger = logging.getLogger(__name__)
+
+
+def _dispatch_breach_webhook(phone: str, message: str, session_id: str, lat: float, lng: float) -> None:
+    webhook_url = getattr(settings, "ALERT_WEBHOOK_URL", "")
+    if not webhook_url:
+        return
+    try:
+        payload = json.dumps({
+            "phone": phone,
+            "message": message,
+            "session_id": session_id,
+            "lat": lat,
+            "lng": lng,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            webhook_url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        urllib.request.urlopen(req, timeout=2.0).close()
+    except Exception as exc:
+        logger.warning("Breach webhook dispatch failed: %s", exc)
 
 from django.conf import settings
 from django.contrib.gis.geos import Point
@@ -153,6 +178,10 @@ def apply_stick_command(
     )
     if session.airspace_status == "breach":
         phone = getattr(session.owner, "phone_number", "") or "registered mobile"
+        msg = (
+            f"RESTRICTED AREA ALERT ({phone}): Your drone is in a restricted area "
+            f"({session.zone_name or 'Red Zone'}). Get it back immediately or legal action will be taken."
+        )
         logger.warning(
             "RESTRICTED AREA BREACH [%s] -> Alerting %s: Drone entered %s at (%.5f, %.5f, %.1fm)",
             session.session_id,
@@ -162,6 +191,7 @@ def apply_stick_command(
             session.lng,
             session.alt_m,
         )
+        _dispatch_breach_webhook(phone, msg, session.session_id, session.lat, session.lng)
     session.save()
     return session
 

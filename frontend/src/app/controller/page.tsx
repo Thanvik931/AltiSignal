@@ -12,9 +12,11 @@ interface StickVector {
 
 function DualJoystick({
   label,
+  sublabel,
   onChange,
 }: {
   label: string;
+  sublabel: string;
   onChange: (vec: StickVector) => void;
 }) {
   const ringRef = useRef<HTMLDivElement | null>(null);
@@ -46,7 +48,7 @@ function DualJoystick({
   );
 
   return (
-    <div className="flex flex-col items-center gap-2 select-none">
+    <div className="flex select-none flex-col items-center gap-2">
       <div
         ref={ringRef}
         onPointerDown={(e) => {
@@ -72,19 +74,32 @@ function DualJoystick({
           setKnob({ x: 0, y: 0 });
           onChange({ x: 0, y: 0 });
         }}
-        className="relative h-36 w-36 touch-none rounded-full border border-slate-300 bg-slate-200/70 dark:border-[#2c323a] dark:bg-[#1b1f23]"
+        className="relative h-36 w-36 touch-none rounded-full border border-[#d9d5cc] bg-white shadow-inner dark:border-darkBorder dark:bg-darkSurface"
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-3 rounded-full border border-dashed border-slate-300 dark:border-slate-700"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-1/2 top-2 bottom-2 w-px bg-slate-200 dark:bg-slate-800"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-1/2 left-2 right-2 h-px bg-slate-200 dark:bg-slate-800"
+        />
         <div
           style={{
             left: `${50 + knob.x * 32}%`,
             top: `${50 - knob.y * 32}%`,
           }}
-          className="absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#1f4e79] bg-[#1f4e79] dark:border-sky-500 dark:bg-sky-600"
+          className="absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-signalCyan shadow-md dark:border-darkBg"
         />
       </div>
-      <span className="text-[11px] font-medium uppercase tracking-wider text-slate-600 dark:text-slate-400">
-        {label}
-      </span>
+      <div className="text-center">
+        <p className="font-headline text-xs font-semibold uppercase tracking-wider">{label}</p>
+        <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400">{sublabel}</p>
+      </div>
     </div>
   );
 }
@@ -96,16 +111,19 @@ function ControllerInner() {
 
   const [drone, setDrone] = useState<DroneLiveState | null>(null);
   const [connError, setConnError] = useState<string | null>(null);
-  const [toast, setToast] = useState("Left stick: turn & climb. Right stick: move.");
+  const [toast, setToast] = useState("Left stick: Yaw & Climb · Right stick: Pitch & Roll");
+  const [notifPerm, setNotifPerm] = useState<string>("default");
   const leftStickRef = useRef<StickVector>({ x: 0, y: 0 });
   const rightStickRef = useRef<StickVector>({ x: 0, y: 0 });
   const lastStatusRef = useRef<string>("ok");
 
   useEffect(() => {
-    document.title = "Mobile Drone Controller | AltiSignal";
+    document.title = "Mobile Flight Deck | AltiSignal";
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setNotifPerm(Notification.permission);
+    }
   }, []);
 
-  // Poll live drone telemetry from backend at ~3 Hz
   useEffect(() => {
     if (!sessionId || !pairToken) return;
     let active = true;
@@ -122,7 +140,11 @@ function ControllerInner() {
             if (navigator.vibrate) {
               navigator.vibrate([300, 100, 300, 100, 400]);
             }
-            if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+            if (
+              typeof window !== "undefined" &&
+              "Notification" in window &&
+              Notification.permission === "granted"
+            ) {
               new Notification("AltiSignal RESTRICTED AREA BREACH", {
                 body:
                   state.breach_alert ||
@@ -147,7 +169,6 @@ function ControllerInner() {
     };
   }, [sessionId, pairToken]);
 
-  // Send stick vectors at ~5 Hz while non-zero
   useEffect(() => {
     if (!sessionId || !pairToken) return;
     const timer = window.setInterval(() => {
@@ -169,9 +190,12 @@ function ControllerInner() {
 
   if (!sessionId || !pairToken) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f4f2ee] px-4 text-[#1b1f24] dark:bg-[#14171a] dark:text-slate-100">
-        <div className="max-w-md rounded-[10px] border border-[#cfcac0] bg-[#faf9f6] p-6 text-center dark:border-[#2c323a] dark:bg-[#1b1f23]">
-          <h1 className="text-lg font-bold">Mobile Drone Controller</h1>
+      <main className="flex min-h-screen items-center justify-center bg-[#f6f5f1] px-4 text-[#111418] dark:bg-darkBg dark:text-slate-100">
+        <div className="max-w-md rounded-xl border border-[#d9d5cc] bg-white p-6 text-center dark:border-darkBorder dark:bg-darkSurface">
+          <p className="font-mono text-[10px] uppercase tracking-widest text-sky-700 dark:text-signalCyan">
+            GROUND CONTROL STATION
+          </p>
+          <h1 className="mt-1 font-headline text-xl font-bold">Mobile Drone Controller</h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
             Open the AltiSignal Map on your laptop, start Simulated Drone Flight, and scan the QR
             code with your phone to pair this controller.
@@ -181,83 +205,124 @@ function ControllerInner() {
     );
   }
 
-  const statusColor =
+  const altPct = Math.min(100, Math.max(0, Math.round(((drone?.alt_m ?? 0) / 120) * 100)));
+  const statusBanner =
     drone?.airspace_status === "breach"
-      ? "border-[#b3261e] bg-[#b3261e]/15 text-[#b3261e] dark:text-rose-300"
+      ? "border-signalRed bg-signalRed/15 text-red-700 dark:text-rose-200"
       : drone?.airspace_status === "warning"
-        ? "border-[#a15c00] bg-[#a15c00]/15 text-[#a15c00] dark:text-amber-300"
-        : "border-[#1a7f37] bg-[#1a7f37]/15 text-[#1a7f37] dark:text-emerald-300";
+        ? "border-signalYellow bg-signalYellow/15 text-amber-800 dark:text-amber-200"
+        : "border-signalGreen bg-signalGreen/15 text-emerald-800 dark:text-emerald-200";
 
   return (
-    <main className="flex min-h-screen flex-col justify-between bg-[#f4f2ee] p-4 text-[#1b1f24] dark:bg-[#14171a] dark:text-slate-100">
-      {/* Status Banner */}
-      <div className="space-y-3">
-        <div className={`rounded-[10px] border px-4 py-3 text-center ${statusColor}`}>
-          <p className="text-base font-bold uppercase tracking-wide">
+    <main className="flex min-h-screen flex-col justify-between bg-[#f6f5f1] p-3.5 text-[#111418] dark:bg-darkBg dark:text-slate-100">
+      <div className="space-y-2.5">
+        {/* Pairing & C2 Link Header */}
+        <header className="rounded-xl border border-[#d9d5cc] bg-white px-3 py-2.5 dark:border-darkBorder dark:bg-darkSurface">
+          <div className="flex items-center justify-between font-mono text-[11px]">
+            <span className="flex items-center gap-1.5 font-semibold text-sky-700 dark:text-signalCyan">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-signalGreen" />
+              PAIR: {sessionId}
+            </span>
+            <span className="rounded bg-[#f6f5f1] px-2 py-0.5 text-[10px] font-semibold uppercase dark:bg-darkBg">
+              {drone?.phase ?? "SYNC"}
+            </span>
+          </div>
+        </header>
+
+        {/* Airspace / Breach Banner */}
+        <div className={`rounded-xl border px-3.5 py-2.5 text-center ${statusBanner}`}>
+          <p className="font-headline text-sm font-bold uppercase tracking-wider">
             {connError
-              ? "Disconnected"
+              ? "DISCONNECTED"
               : drone?.phase === "landed"
-                ? "Landed"
+                ? "LANDED"
                 : drone?.airspace_status === "breach"
-                  ? "BREACH"
+                  ? "RESTRICTED AREA BREACH"
                   : drone?.airspace_status === "warning"
-                    ? "WARNING"
-                    : "ALL CLEAR"}
+                    ? "AIRSPACE / RF CAUTION"
+                    : "AIRSPACE ALL CLEAR"}
           </p>
-          <p className="mt-0.5 text-xs">
-            {connError || drone?.zone_name || `Paired to ${sessionId}`}
+          <p className="mt-0.5 font-mono text-[11px]">
+            {connError || drone?.zone_name || "Green Zone Clearance Active"}
           </p>
           {drone?.breach_alert && (
             <p
               role="alert"
-              className="mt-2 rounded-[6px] border border-red-500/60 bg-red-500/15 px-2.5 py-1.5 text-xs font-semibold text-red-700 dark:text-rose-200"
+              className="mt-2 rounded-lg border border-signalRed/60 bg-signalRed/20 px-2.5 py-1.5 text-xs font-semibold"
             >
               {drone.breach_alert}
             </p>
           )}
         </div>
 
-        {/* Telemetry Strip */}
-        <div className="grid grid-cols-4 gap-2 rounded-[10px] border border-[#cfcac0] bg-[#faf9f6] p-3 text-center dark:border-[#2c323a] dark:bg-[#1b1f23]">
-          <div>
-            <p className="font-mono text-base font-bold">{Math.round(drone?.alt_m ?? 0)}m</p>
-            <p className="text-[10px] uppercase text-slate-500">Alt</p>
+        {/* 4-Column Tabular Telemetry Strip */}
+        <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-[#d9d5cc] bg-white p-2 text-center dark:border-darkBorder dark:bg-darkSurface">
+          <div className="rounded-lg bg-[#f6f5f1] p-2 dark:bg-darkBg">
+            <p className="font-mono text-[9px] text-slate-500">ALT AGL</p>
+            <p className="font-mono text-base font-bold tabular-nums">{Math.round(drone?.alt_m ?? 0)}m</p>
+            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div className="h-full bg-signalCyan" style={{ width: `${altPct}%` }} />
+            </div>
           </div>
-          <div>
-            <p className="font-mono text-base font-bold">{drone?.speed_mps ?? 0}</p>
-            <p className="text-[10px] uppercase text-slate-500">m/s</p>
+          <div className="rounded-lg bg-[#f6f5f1] p-2 dark:bg-darkBg">
+            <p className="font-mono text-[9px] text-slate-500">SPEED</p>
+            <p className="font-mono text-base font-bold tabular-nums">{drone?.speed_mps ?? 0}</p>
+            <p className="font-mono text-[9px] text-slate-400">m/s</p>
           </div>
-          <div>
-            <p className="font-mono text-base font-bold">{Math.round(drone?.rsrp_dbm ?? -80)}</p>
-            <p className="text-[10px] uppercase text-slate-500">RSRP</p>
+          <div className="rounded-lg bg-[#f6f5f1] p-2 dark:bg-darkBg">
+            <p className="font-mono text-[9px] text-slate-500">RSRP</p>
+            <p className="font-mono text-base font-bold tabular-nums text-sky-700 dark:text-signalCyan">
+              {Math.round(drone?.rsrp_dbm ?? -80)}
+            </p>
+            <p className="font-mono text-[9px] text-slate-400">dBm</p>
           </div>
-          <div>
-            <p className="font-mono text-base font-bold">{Math.round(drone?.battery_pct ?? 98)}%</p>
-            <p className="text-[10px] uppercase text-slate-500">Bat</p>
+          <div className="rounded-lg bg-[#f6f5f1] p-2 dark:bg-darkBg">
+            <p className="font-mono text-[9px] text-slate-500">BATTERY</p>
+            <p className="font-mono text-base font-bold tabular-nums text-emerald-700 dark:text-signalGreen">
+              {Math.round(drone?.battery_pct ?? 98)}%
+            </p>
+            <p className="font-mono text-[9px] text-slate-400">HDG {Math.round(drone?.heading_deg ?? 0)}°</p>
           </div>
         </div>
 
-        <p className="text-center text-xs text-slate-500 dark:text-slate-400">{toast}</p>
+        <div className="flex flex-col items-center gap-1.5">
+          <p className="text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">{toast}</p>
+          {notifPerm === "default" && (
+            <button
+              type="button"
+              onClick={() => {
+                if ("Notification" in window) {
+                  void Notification.requestPermission().then((p) => setNotifPerm(p));
+                }
+              }}
+              className="rounded-md border border-[#d9d5cc] bg-white px-3 py-1 font-mono text-[11px] font-medium dark:border-darkBorder dark:bg-darkSurface"
+            >
+              Enable Breach Alerts
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Dual Touch Joysticks */}
-      <div className="my-6 flex items-center justify-around gap-4">
+      <div className="my-5 flex items-center justify-around gap-3">
         <DualJoystick
           label="Turn & Climb"
+          sublabel="YAW / THROTTLE"
           onChange={(v) => {
             leftStickRef.current = v;
           }}
         />
         <DualJoystick
           label="Move"
+          sublabel="PITCH / ROLL"
           onChange={(v) => {
             rightStickRef.current = v;
           }}
         />
       </div>
 
-      {/* Return Home & Land */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Safety Action Dock */}
+      <div className="grid grid-cols-2 gap-3 pb-1">
         <button
           type="button"
           onClick={() => {
@@ -266,9 +331,9 @@ function ControllerInner() {
               setToast("Returning to launch home point");
             });
           }}
-          className="min-h-[46px] rounded-[6px] border border-[#cfcac0] bg-[#faf9f6] text-sm font-semibold dark:border-[#2c323a] dark:bg-[#1b1f23]"
+          className="min-h-[48px] rounded-lg border border-[#d9d5cc] bg-white font-headline text-xs font-semibold uppercase tracking-wider transition hover:border-signalCyan dark:border-darkBorder dark:bg-darkSurface"
         >
-          Return Home
+          Return Home (RTH)
         </button>
         <button
           type="button"
@@ -278,7 +343,7 @@ function ControllerInner() {
               setToast("Drone landed");
             });
           }}
-          className="min-h-[46px] rounded-[6px] border border-[#b3261e] bg-[#b3261e] text-sm font-semibold text-white"
+          className="min-h-[48px] rounded-lg bg-signalRed font-headline text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-red-600"
         >
           Land Now
         </button>
@@ -291,8 +356,8 @@ export default function ControllerPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#14171a] text-sm text-slate-300">
-          Connecting mobile controller...
+        <div className="flex min-h-screen items-center justify-center bg-darkBg font-mono text-xs text-slate-300">
+          Connecting mobile flight deck...
         </div>
       }
     >

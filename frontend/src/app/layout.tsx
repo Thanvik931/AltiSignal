@@ -29,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased transition-colors duration-200 selection:bg-signalCyan/30 dark:bg-darkBg dark:text-slate-100">
+      <body className="min-h-screen bg-[#f6f5f1] font-sans text-[#111418] antialiased transition-colors duration-200 selection:bg-signalCyan/20 dark:bg-darkBg dark:text-slate-100">
         <ThemeProvider>
           <QueryProvider>
             <AuthProvider>
