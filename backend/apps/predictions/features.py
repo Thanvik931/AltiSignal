@@ -30,8 +30,6 @@ DEFAULT_TOWER_DISTANCE_M = 500.0
 
 FEATURE_COLUMNS = [
     "mean_rsrp",
-    "p10_rsrp",
-    "p50_rsrp",
     "variance_rsrp",
     "mean_rsrq",
     "mean_sinr",
@@ -134,8 +132,6 @@ def extract_cell_features(h3_index: str, altitude_band: str) -> dict | None:
 
     return {
         "mean_rsrp": mean_rsrp,
-        "p10_rsrp": p10_rsrp,
-        "p50_rsrp": p50_rsrp,
         "variance_rsrp": variance_rsrp,
         "mean_rsrq": mean_rsrq,
         "mean_sinr": mean_sinr,

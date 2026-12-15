@@ -15,6 +15,9 @@ class AltitudeBand(models.TextChoices):
     BAND_120 = "120", "120 m"
 
 
+ALTITUDE_BANDS = AltitudeBand.choices
+
+
 def classify_altitude_band(altitude_m: float) -> str:
     """Classify raw barometric altitude into a band label."""
     if altitude_m < 15:

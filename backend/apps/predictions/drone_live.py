@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import secrets
+import threading
 import urllib.request
 from datetime import timedelta
 
@@ -124,6 +125,9 @@ def apply_stick_command(
     climb: float = 0.0,
     action: str | None = None,
 ) -> DroneSession:
+    if session.phase == "landed":
+        return session
+
     if action == "land":
         session.phase = "landed"
         session.speed_mps = 0.0
@@ -141,9 +145,6 @@ def apply_stick_command(
             session.lat, session.lng, session.alt_m
         )
         session.save()
-        return session
-
-    if session.phase == "landed":
         return session
 
     session.phase = "airborne"
@@ -180,25 +181,32 @@ def apply_stick_command(
     session.speed_mps = round(math.hypot(north_mps, east_mps), 1)
     session.battery_pct = round(max(5.0, session.battery_pct - 0.02), 2)
 
+    was_breach = session.airspace_status == "breach"
     session.rsrp_dbm, session.airspace_status, session.zone_name = _evaluate_environment(
         session.lat, session.lng, session.alt_m
     )
-    if session.airspace_status == "breach":
-        phone = getattr(session.owner, "phone_number", "") or "registered mobile"
+    if session.airspace_status == "breach" and not was_breach:
+        phone = getattr(session.owner, "phone_number", "") or ""
+        masked_phone = f"***{phone[-4:]}" if len(phone) >= 4 else "registered mobile"
         msg = (
-            f"RESTRICTED AREA ALERT ({phone}): Your drone is in a restricted area "
+            f"RESTRICTED AREA ALERT ({phone or 'registered mobile'}): Your drone is in a restricted area "
             f"({session.zone_name or 'Red Zone'}). Get it back immediately or legal action will be taken."
         )
         logger.warning(
             "RESTRICTED AREA BREACH [%s] -> Alerting %s: Drone entered %s at (%.5f, %.5f, %.1fm)",
             session.session_id,
-            phone,
+            masked_phone,
             session.zone_name,
             session.lat,
             session.lng,
             session.alt_m,
         )
-        _dispatch_breach_webhook(phone, msg, session.session_id, session.lat, session.lng)
+        if getattr(settings, "ALERT_WEBHOOK_URL", ""):
+            threading.Thread(
+                target=_dispatch_breach_webhook,
+                args=(phone, msg, session.session_id, session.lat, session.lng),
+                daemon=True,
+            ).start()
     session.save()
     return session
 

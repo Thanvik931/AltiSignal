@@ -65,6 +65,8 @@ class SegmentRiskSerializer(serializers.Serializer):
 class RouteRiskResponseSerializer(serializers.Serializer):
     altitude_band = serializers.CharField()
     overall_risk = serializers.FloatField()
+    data_coverage = serializers.FloatField(required=False)
+    has_sufficient_data = serializers.BooleanField(required=False)
     worst_segment_index = serializers.IntegerField(allow_null=True, required=False)
     segments = SegmentRiskSerializer(many=True)
     model_version = serializers.CharField()

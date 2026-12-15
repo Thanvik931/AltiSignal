@@ -62,8 +62,8 @@ class MeasurementSerializer(serializers.ModelSerializer):
         lon = attrs.pop("longitude")
         lat = attrs.pop("latitude")
         attrs["location"] = Point(lon, lat, srid=4326)
-        # FR-2: Tag altitude band if omitted
-        if not attrs.get("altitude_band") and "altitude" in attrs:
+        # FR-2: Always derive canonical altitude_band from raw altitude
+        if "altitude" in attrs:
             attrs["altitude_band"] = classify_altitude_band(attrs["altitude"])
         return attrs
 

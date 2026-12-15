@@ -34,26 +34,34 @@ class UploadWorker(
 
         if (!app.sessionManager.isLoggedIn) return Result.failure()
 
-        val batch = dao.getUnuploadedBatch(limit = 100)
-        if (batch.isEmpty()) return Result.success()
+        var batches = 0
+        while (batches < 10) {
+            val batch = dao.getUnuploadedBatch(limit = 500)
+            if (batch.isEmpty()) break
 
-        val ids = batch.map { it.id }
-        val dtoList = batch.map { it.toUploadDto() }
+            val ids = batch.map { it.id }
+            val dtoList = batch.map { it.toUploadDto() }
 
-        return try {
-            val response = api.uploadBatch(BatchUploadRequest(readings = dtoList))
-            if (response.isSuccessful) {
-                dao.markUploaded(ids)
-                Result.success()
-            } else {
+            try {
+                val response = api.uploadBatch(BatchUploadRequest(readings = dtoList))
+                if (response.isSuccessful) {
+                    dao.markUploaded(ids)
+                    val maxId = ids.maxOrNull() ?: 0L
+                    if (maxId > 1000L) {
+                        dao.pruneOldUploaded(maxId - 1000L)
+                    }
+                    batches++
+                } else {
+                    dao.incrementAttempts(ids)
+                    return if (response.code() in 400..499) Result.failure() else Result.retry()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Upload batch failed, will retry", e)
                 dao.incrementAttempts(ids)
-                Result.retry()
+                return Result.retry()
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Upload batch failed, will retry", e)
-            dao.incrementAttempts(ids)
-            Result.retry()
         }
+        return Result.success()
     }
 
     companion object {

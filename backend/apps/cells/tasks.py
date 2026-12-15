@@ -25,13 +25,21 @@ def trigger_aggregation(self, h3_indices: list, altitude_bands: list):
 
         threshold = getattr(settings, "LINK_LOSS_RSRP_THRESHOLD", -110)
 
-        for h3_idx in h3_indices:
-            for band in altitude_bands:
-                _aggregate_cell(h3_idx, band, threshold, Measurement, CellStat)
+        existing_pairs = (
+            Measurement.objects.filter(
+                h3_index__in=h3_indices,
+                altitude_band__in=altitude_bands,
+                is_flagged=False,
+            )
+            .values_list("h3_index", "altitude_band")
+            .distinct()
+        )
+        for h3_idx, band in existing_pairs:
+            _aggregate_cell(h3_idx, band, threshold, Measurement, CellStat)
 
         logger.info(
-            "Aggregation complete: %d cells x %d bands",
-            len(h3_indices), len(altitude_bands),
+            "Aggregation complete: %d active (cell, band) pairs",
+            len(existing_pairs),
         )
     except Exception as exc:
         logger.exception("Aggregation task failed: %s", exc)

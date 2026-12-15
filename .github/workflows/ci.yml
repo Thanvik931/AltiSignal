@@ -1,5 +1,8 @@
 name: AltiSignal CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main, master]
@@ -24,7 +27,8 @@ jobs:
     env:
       DATABASE_URL: postgis://test:test@localhost:5432/test_altisignal
       SECRET_KEY: ci-test-secret-key-not-for-production
-      DEBUG: "true"
+      DEBUG: "false"
+      ALLOWED_HOSTS: "localhost,127.0.0.1,testserver"
       CELERY_BROKER_URL: redis://localhost:6379/0
       CELERY_RESULT_BACKEND: redis://localhost:6379/0
     steps:
@@ -38,8 +42,8 @@ jobs:
           sudo apt-get install -y gdal-bin libgdal-dev libgeos-dev libproj-dev binutils
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
-      - name: Run migrations
-        run: cd backend && python manage.py makemigrations --no-input && python manage.py migrate --no-input
+      - name: Check migrations & migrate
+        run: cd backend && python manage.py makemigrations --check --dry-run && python manage.py migrate --no-input
       - name: Run pytest suite
         run: cd backend && pytest --tb=short -q
 

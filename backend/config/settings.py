@@ -112,6 +112,7 @@ REST_FRAMEWORK = {
         "uploads": "120/minute",
         "register": "30/minute",
         "login": "20/minute",
+        "drone": "1200/minute",
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 100,
@@ -180,7 +181,6 @@ ALERT_WEBHOOK_URL = env("ALERT_WEBHOOK_URL", default="")
 # GEOS_LIBRARY_PATH = r"C:\OSGeo4W\bin\geos_c.dll"
 
 # Security & Hardening
-SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"

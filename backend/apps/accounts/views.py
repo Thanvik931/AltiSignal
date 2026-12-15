@@ -44,6 +44,7 @@ def _set_auth_cookies(response: Response, access: str, refresh: str) -> None:
 
 class RegisterView(APIView):
     """POST /api/v1/auth/register/"""
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = "register"
 
@@ -111,12 +112,19 @@ class ContributorStatsView(APIView):
 
 class CookieLoginView(APIView):
     """POST /api/v1/auth/cookie/login/ — sets HttpOnly JWT cookies."""
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = "login"
 
     def post(self, request):
-        username = (request.data.get("username") or "").strip()
-        password = request.data.get("password") or ""
+        if not isinstance(request.data, dict):
+            return Response({"detail": "Invalid request payload"}, status=status.HTTP_400_BAD_REQUEST)
+        raw_username = request.data.get("username")
+        raw_password = request.data.get("password")
+        if not isinstance(raw_username, str) or not isinstance(raw_password, str):
+            return Response({"detail": "Username and password must be strings"}, status=status.HTTP_400_BAD_REQUEST)
+        username = raw_username.strip()
+        password = raw_password
         user = authenticate(request, username=username, password=password)
         if user is None or not user.is_active:
             return Response({"detail": "Invalid credentials"}, status=status.HTTP_401_UNAUTHORIZED)
@@ -130,6 +138,7 @@ class CookieLoginView(APIView):
 
 class CookieRefreshView(APIView):
     """POST /api/v1/auth/cookie/refresh/ — rotates and blacklists refresh cookie."""
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -157,6 +166,7 @@ class CookieRefreshView(APIView):
 
 class CookieLogoutView(APIView):
     """POST /api/v1/auth/cookie/logout/ — blacklists refresh token and clears cookies."""
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):

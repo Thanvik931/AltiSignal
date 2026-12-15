@@ -77,10 +77,13 @@ class NetworkClient(private val sessionManager: SessionManager) {
             }
 
             if (result.isSuccessful && result.body() != null) {
-                sessionManager.accessToken = result.body()!!.access
+                val body = result.body()!!
+                sessionManager.saveTokens(body.access, body.refresh.ifBlank { refresh })
                 true
-            } else {
+            } else if (result.code() == 401 || result.code() == 403) {
                 sessionManager.clear()
+                false
+            } else {
                 false
             }
         } catch (_: Exception) {

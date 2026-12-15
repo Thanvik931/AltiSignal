@@ -98,7 +98,12 @@ class RagCopilotView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        question = (request.data.get("question") or "").strip()
+        if not isinstance(request.data, dict):
+            return Response({"detail": "Invalid request payload."}, status=status.HTTP_400_BAD_REQUEST)
+        raw_question = request.data.get("question")
+        if not isinstance(raw_question, str):
+            return Response({"detail": "question must be a string."}, status=status.HTTP_400_BAD_REQUEST)
+        question = raw_question.strip()
         if not question:
             return Response(
                 {"detail": "Please enter a question."},
@@ -114,12 +119,33 @@ class RagCopilotView(APIView):
         if altitude_band not in {"0", "30", "60", "90", "120"}:
             altitude_band = "60"
 
+        verdict = request.data.get("verdict")
+        if verdict is not None and not isinstance(verdict, str):
+            return Response({"detail": "verdict must be a string."}, status=status.HTTP_400_BAD_REQUEST)
+
+        overall_risk = request.data.get("overall_risk")
+        if overall_risk is not None:
+            if isinstance(overall_risk, bool):
+                return Response({"detail": "overall_risk must be a number."}, status=status.HTTP_400_BAD_REQUEST)
+            try:
+                overall_risk = float(overall_risk)
+            except (TypeError, ValueError):
+                return Response({"detail": "overall_risk must be a number."}, status=status.HTTP_400_BAD_REQUEST)
+            if not math.isfinite(overall_risk):
+                return Response({"detail": "overall_risk must be finite."}, status=status.HTTP_400_BAD_REQUEST)
+
+        airspace_hits = request.data.get("airspace_hits")
+        if airspace_hits is None:
+            airspace_hits = []
+        elif not isinstance(airspace_hits, list) or not all(isinstance(h, dict) for h in airspace_hits):
+            return Response({"detail": "airspace_hits must be a list of objects."}, status=status.HTTP_400_BAD_REQUEST)
+
         result = answer_flight_question(
             question=question,
             altitude_band=altitude_band,
-            verdict=request.data.get("verdict"),
-            overall_risk=request.data.get("overall_risk"),
-            airspace_hits=request.data.get("airspace_hits") or [],
+            verdict=verdict,
+            overall_risk=overall_risk,
+            airspace_hits=airspace_hits,
         )
         return Response(result, status=status.HTTP_200_OK)
 
@@ -167,7 +193,10 @@ class DroneSessionCreateView(APIView):
 
 class DroneControlView(APIView):
     """POST /api/v1/predictions/drone/<session_id>/control/ — Mobile controller sends stick vectors."""
+    authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = []
+    throttle_scope = "drone"
 
     def post(self, request, session_id: str):
         session, err = _authorize_drone_session(request, session_id)
@@ -187,7 +216,10 @@ class DroneControlView(APIView):
 
 class DroneLiveView(APIView):
     """GET /api/v1/predictions/drone/<session_id>/live/ — Live telemetry for Laptop & Mobile."""
+    authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = []
+    throttle_scope = "drone"
 
     def get(self, request, session_id: str):
         session, err = _authorize_drone_session(request, session_id)

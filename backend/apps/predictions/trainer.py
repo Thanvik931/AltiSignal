@@ -10,7 +10,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from sklearn.metrics import roc_auc_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
 
 from apps.cells.h3_utils import latlng_to_cell
 from apps.cells.models import ModelRun
@@ -72,14 +72,23 @@ def train_model() -> dict:
     X = df[feature_cols]
     y = df["link_loss"].astype(int)
 
-    stratify_target = y if (y.nunique() >= 2 and y.value_counts().min() >= 2) else None
-    X_train, X_test, y_train, y_test = train_test_split(
-        X,
-        y,
-        test_size=0.2,
-        random_state=42,
-        stratify=stratify_target,
-    )
+    cell_keys = df.attrs.get("cell_keys") or []
+    groups = [k[0] for k in cell_keys] if len(cell_keys) == len(df) else []
+    unique_groups = len(set(groups))
+    if unique_groups >= 5:
+        gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+        train_idx, test_idx = next(gss.split(X, y, groups=groups))
+        X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
+        y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
+    else:
+        stratify_target = y if (y.nunique() >= 2 and y.value_counts().min() >= 2) else None
+        X_train, X_test, y_train, y_test = train_test_split(
+            X,
+            y,
+            test_size=0.2,
+            random_state=42,
+            stratify=stratify_target,
+        )
 
     if y_train.nunique() < 2:
         logger.warning("Training split has only one class; cannot train binary classifier.")
@@ -140,8 +149,10 @@ def train_model() -> dict:
     model_path = models_dir / f"xgb_link_loss_v{version}.json"
     model.save_model(str(model_path))
 
+    should_activate = auc >= baseline_auc or not ModelRun.objects.filter(is_active=True).exists()
     with transaction.atomic():
-        ModelRun.objects.filter(is_active=True).update(is_active=False)
+        if should_activate:
+            ModelRun.objects.filter(is_active=True).update(is_active=False)
         ModelRun.objects.create(
             version=version,
             training_date=timezone.now(),
@@ -151,7 +162,7 @@ def train_model() -> dict:
             feature_list=list(feature_cols),
             hyperparameters=hyperparameters,
             model_path=str(model_path),
-            is_active=True,
+            is_active=should_activate,
             notes=(
                 f"Total dataset samples: {n_samples}; test split: {len(X_test)}; "
                 f"improvement: {improvement_pct:.2f}%"

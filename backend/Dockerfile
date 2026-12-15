@@ -22,4 +22,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 COPY . .
 
+RUN useradd --create-home --shell /bin/bash appuser && chown -R appuser:appuser /app
+USER appuser
+
 EXPOSE 8000
