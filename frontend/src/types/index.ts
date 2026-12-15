@@ -163,7 +163,7 @@ export interface AirspaceHit {
   rule_citation: string;
 }
 
-export type MissionBriefVerdict = "GO" | "CAUTION" | "NO_GO";
+export type MissionBriefVerdict = "GO" | "CAUTION" | "NO_GO" | "INSUFFICIENT_DATA";
 
 export interface MissionBriefResponse {
   verdict: MissionBriefVerdict;

@@ -103,9 +103,10 @@ flowchart LR
    | **Swagger API Docs** | http://localhost:8000/api/docs/ |
    | **Django Admin** | http://localhost:8000/admin/ |
 
-   Seeded accounts:
-   - **Contributor:** `contributor_1` / `AltiSignal2026!`
-   - **Admin:** `admin` / `AltiAdmin2026!`
+   Create your operator account via `/register` or a superuser via:
+   ```bash
+   docker compose exec backend python manage.py createsuperuser
+   ```
 
    Shortcut commands are available in [`Makefile`](Makefile) (`make dev`, `make test-backend`, `make test-frontend`, `make lint`, `make migrate`, `make seed`).
 

@@ -1,24 +1,53 @@
+networks:
+  internal:
+    internal: true
+  default:
+
 services:
   postgres:
     restart: unless-stopped
+    ports: !reset []
+    networks:
+      - internal
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-altisignal}
+      POSTGRES_USER: ${POSTGRES_USER:-altisignal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in production}
 
   redis:
     restart: unless-stopped
+    ports: !reset []
+    networks:
+      - internal
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in production}"]
 
   backend:
     restart: unless-stopped
+    networks:
+      - internal
+      - default
     command: >
       sh -c "python manage.py migrate --no-input &&
              python manage.py collectstatic --no-input &&
              gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --threads 2 --timeout 120"
     environment:
       DEBUG: "False"
+      DATABASE_URL: "postgis://${POSTGRES_USER:-altisignal}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-altisignal}"
+      CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD}@redis:6379/0"
 
   celery-worker:
     restart: unless-stopped
+    networks:
+      - internal
     command: celery -A config worker -l info --concurrency=2
     environment:
       DEBUG: "False"
+      DATABASE_URL: "postgis://${POSTGRES_USER:-altisignal}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-altisignal}"
+      CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD}@redis:6379/0"
 
   frontend:
     restart: unless-stopped
+    networks:
+      - default

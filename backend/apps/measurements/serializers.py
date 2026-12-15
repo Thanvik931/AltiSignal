@@ -2,18 +2,27 @@
 Serializers for the measurements app.
 FR-6: POST /measurements — batch accept + validate.
 """
+from datetime import timedelta
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from django.contrib.gis.geos import Point
 from django.conf import settings
 from apps.cells.h3_utils import latlng_to_cell
-from .models import Measurement, classify_altitude_band
+from .models import ALTITUDE_BANDS, Measurement, classify_altitude_band
+
+
+VALID_ALTITUDE_BANDS = {band for band, _ in ALTITUDE_BANDS}
 
 
 class MeasurementSerializer(serializers.ModelSerializer):
     longitude = serializers.FloatField(write_only=True)
     latitude = serializers.FloatField(write_only=True)
-    altitude_band = serializers.CharField(required=False, allow_blank=True)
+    altitude_band = serializers.ChoiceField(
+        choices=[band for band, _ in ALTITUDE_BANDS],
+        required=False,
+        allow_blank=True,
+    )
 
     class Meta:
         model = Measurement
@@ -41,6 +50,14 @@ class MeasurementSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Latitude must be between -90 and 90.")
         return value
 
+    def validate_timestamp(self, value):
+        now = timezone.now()
+        if value > now + timedelta(minutes=5):
+            raise serializers.ValidationError("Timestamp cannot be in the future.")
+        if value < now - timedelta(days=90):
+            raise serializers.ValidationError("Timestamp cannot be older than 90 days.")
+        return value
+
     def validate(self, attrs):
         lon = attrs.pop("longitude")
         lat = attrs.pop("latitude")
@@ -60,6 +77,10 @@ class MeasurementBatchSerializer(serializers.Serializer):
             raise serializers.ValidationError("Batch must contain at least one reading.")
         if len(value) > 1000:
             raise serializers.ValidationError("Maximum 1000 readings per batch.")
+        request = self.context.get("request")
+        if request and getattr(request.user, "is_authenticated", False):
+            if getattr(request.user, "is_flagged", False) or getattr(request.user, "reputation_weight", 1.0) <= 0:
+                raise serializers.ValidationError("Contributor account is flagged or suspended.")
         return value
 
     def create(self, validated_data):

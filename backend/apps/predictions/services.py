@@ -155,9 +155,15 @@ def compute_route_risk(route_geojson: dict, altitude_band: str) -> dict:
             "risk_level": risk_level,
         })
 
-    # Overall risk = max segment risk
-    known_probs = [s["link_loss_probability"] for s in segments if s["risk_level"] != "UNKNOWN"]
-    overall = max(known_probs) if known_probs else 0.0
+    # Overall risk = max segment risk (None/0.0 only when data exists; never treat missing data as safe GO)
+    known_segments = [s for s in segments if s["risk_level"] != "UNKNOWN"]
+    known_probs = [s["link_loss_probability"] for s in known_segments]
+    avg_coverage = (
+        sum(s["data_coverage"] for s in segments) / len(segments)
+        if segments
+        else 0.0
+    )
+    overall = max(known_probs) if known_probs else 1.0
 
     worst_idx = None
     if segments:
@@ -166,6 +172,8 @@ def compute_route_risk(route_geojson: dict, altitude_band: str) -> dict:
     return {
         "altitude_band": altitude_band,
         "overall_risk": round(overall, 4),
+        "data_coverage": round(avg_coverage, 3),
+        "has_sufficient_data": bool(known_segments) and avg_coverage >= 0.3,
         "worst_segment_index": worst_idx,
         "segments": segments,
         "model_version": model_version,
@@ -237,9 +245,17 @@ def compute_mission_brief(route_geojson: dict, altitude_band: str) -> dict:
                 recommended_band = candidate
 
     overall_rf = rf_result["overall_risk"]
+    has_sufficient_data = rf_result.get("has_sufficient_data", False)
     if has_red:
         verdict = "NO_GO"
         summary = "Route intersects a prohibited No-Fly Zone. Do not launch without official DGCA/ATC exemption."
+    elif not has_sufficient_data:
+        verdict = "INSUFFICIENT_DATA"
+        summary = (
+            f"Insufficient RF telemetry coverage at {altitude_band}m AGL "
+            f"({round(rf_result.get('data_coverage', 0.0) * 100)}% corridor coverage). "
+            "Cannot certify safe connectivity; conduct local signal check before flight."
+        )
     elif has_alt_conflict or overall_rf >= 0.6:
         verdict = "CAUTION"
         summary = (

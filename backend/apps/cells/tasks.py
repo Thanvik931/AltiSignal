@@ -39,25 +39,30 @@ def trigger_aggregation(self, h3_indices: list, altitude_bands: list):
 
 
 def _aggregate_cell(h3_idx, altitude_band, threshold, Measurement, CellStat):
-    """Compute aggregated stats for one (H3, altitude_band) pair."""
+    """Compute reputation-weighted aggregated stats for one (H3, altitude_band) pair."""
     readings = Measurement.objects.filter(
         h3_index=h3_idx,
         altitude_band=altitude_band,
         is_flagged=False,
-    ).values_list("rsrp", "rsrq", "sinr")
+        contributor__is_flagged=False,
+        contributor__reputation_weight__gt=0.0,
+    ).values_list("rsrp", "rsrq", "sinr", "contributor__reputation_weight")
 
-    rsrp_vals = [r[0] for r in readings if r[0] is not None]
+    rsrp_pairs = [(r[0], float(r[3] or 1.0)) for r in readings if r[0] is not None]
     rsrq_vals = [r[1] for r in readings if r[1] is not None]
     sinr_vals = [r[2] for r in readings if r[2] is not None]
 
-    if not rsrp_vals:
+    if not rsrp_pairs:
         return
 
+    rsrp_vals = [p[0] for p in rsrp_pairs]
+    weights = np.array([p[1] for p in rsrp_pairs], dtype=float)
     n = len(rsrp_vals)
-    arr = np.array(rsrp_vals)
-    fraction_below = float(np.mean(arr < threshold))
-    # Confidence: sigmoid-like function, saturates at 1.0 around 100 readings
-    confidence = float(min(1.0, n / 100.0))
+    arr = np.array(rsrp_vals, dtype=float)
+    weighted_mean = float(np.average(arr, weights=weights))
+    fraction_below = float(np.average((arr < threshold).astype(float), weights=weights))
+    # Confidence: saturates at 1.0 around 100 weighted readings
+    confidence = float(min(1.0, float(np.sum(weights)) / 100.0))
 
     # H3 centroid
     lat, lon = cell_to_latlng(h3_idx)
@@ -70,7 +75,7 @@ def _aggregate_cell(h3_idx, altitude_band, threshold, Measurement, CellStat):
             defaults={
                 "centroid": centroid,
                 "count": n,
-                "mean_rsrp": float(np.mean(arr)),
+                "mean_rsrp": weighted_mean,
                 "p10_rsrp": float(np.percentile(arr, 10)),
                 "p50_rsrp": float(np.percentile(arr, 50)),
                 "variance_rsrp": float(np.var(arr)),

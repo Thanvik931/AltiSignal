@@ -1,6 +1,7 @@
 """
 Serializers for route-risk prediction.
 """
+import math
 from rest_framework import serializers
 
 
@@ -27,12 +28,22 @@ class RouteRiskRequestSerializer(serializers.Serializer):
         if value.get("type") != "LineString":
             raise serializers.ValidationError("route must be a GeoJSON LineString.")
         coords = value.get("coordinates", [])
-        if len(coords) < 2:
+        if not isinstance(coords, list) or len(coords) < 2:
             raise serializers.ValidationError("LineString must have at least 2 coordinates.")
+        if len(coords) > 200:
+            raise serializers.ValidationError("Route cannot exceed 200 waypoints.")
         for c in coords:
-            if len(c) < 2:
+            if not isinstance(c, (list, tuple)) or len(c) < 2:
                 raise serializers.ValidationError("Each coordinate must have [lon, lat].")
             lon, lat = c[0], c[1]
+            if (
+                isinstance(lon, bool)
+                or isinstance(lat, bool)
+                or not isinstance(lon, (int, float))
+                or not isinstance(lat, (int, float))
+                or not (math.isfinite(lon) and math.isfinite(lat))
+            ):
+                raise serializers.ValidationError("Coordinates must be finite numbers.")
             if not (-180 <= lon <= 180) or not (-90 <= lat <= 90):
                 raise serializers.ValidationError(f"Invalid coordinate: [{lon}, {lat}]")
         return value

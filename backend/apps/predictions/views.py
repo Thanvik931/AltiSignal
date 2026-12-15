@@ -132,7 +132,7 @@ def _authorize_drone_session(request, session_id: str):
     if session.expires_at < timezone.now():
         return None, Response({"detail": "Pairing link expired"}, status=status.HTTP_401_UNAUTHORIZED)
 
-    pair_token = request.headers.get("X-Pair-Token") or request.query_params.get("pair") or ""
+    pair_token = request.headers.get("X-Pair-Token") or ""
     if pair_token and hash_pair_token(pair_token) == session.pair_token_hash:
         return session, None
 

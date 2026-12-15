@@ -2,8 +2,9 @@
 Auth views: register, profile, stats.
 """
 from django.conf import settings
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, get_user_model
 from django.db import IntegrityError, transaction
+from django.middleware.csrf import get_token
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -123,11 +124,12 @@ class CookieLoginView(APIView):
         refresh = RefreshToken.for_user(user)
         response = Response({"user": ContributorProfileSerializer(user).data}, status=status.HTTP_200_OK)
         _set_auth_cookies(response, str(refresh.access_token), str(refresh))
+        get_token(request)
         return response
 
 
 class CookieRefreshView(APIView):
-    """POST /api/v1/auth/cookie/refresh/ — rotates refresh cookie."""
+    """POST /api/v1/auth/cookie/refresh/ — rotates and blacklists refresh cookie."""
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -135,20 +137,35 @@ class CookieRefreshView(APIView):
         if not raw_refresh:
             return Response({"detail": "Session expired"}, status=status.HTTP_401_UNAUTHORIZED)
         try:
-            refresh = RefreshToken(raw_refresh)
-            access = str(refresh.access_token)
+            old_refresh = RefreshToken(raw_refresh)
+            user_id = old_refresh.get("user_id")
+            user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+            if not user:
+                return Response({"detail": "Invalid refresh session"}, status=status.HTTP_401_UNAUTHORIZED)
+            try:
+                old_refresh.blacklist()
+            except AttributeError:
+                pass
+            new_refresh = RefreshToken.for_user(user)
             response = Response({"refreshed": True}, status=status.HTTP_200_OK)
-            _set_auth_cookies(response, access, str(refresh))
+            _set_auth_cookies(response, str(new_refresh.access_token), str(new_refresh))
+            get_token(request)
             return response
         except TokenError:
             return Response({"detail": "Invalid refresh session"}, status=status.HTTP_401_UNAUTHORIZED)
 
 
 class CookieLogoutView(APIView):
-    """POST /api/v1/auth/cookie/logout/ — clears HttpOnly JWT cookies."""
+    """POST /api/v1/auth/cookie/logout/ — blacklists refresh token and clears cookies."""
     permission_classes = [AllowAny]
 
     def post(self, request):
+        raw_refresh = request.COOKIES.get(REFRESH_COOKIE_NAME)
+        if raw_refresh:
+            try:
+                RefreshToken(raw_refresh).blacklist()
+            except Exception:
+                pass
         response = Response({"logged_out": True}, status=status.HTTP_200_OK)
         response.delete_cookie(ACCESS_COOKIE_NAME, path="/")
         response.delete_cookie(REFRESH_COOKIE_NAME, path="/api/v1/auth/")

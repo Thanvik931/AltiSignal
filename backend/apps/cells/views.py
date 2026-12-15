@@ -160,10 +160,14 @@ class AirspaceZoneListView(APIView):
         if bbox_param:
             try:
                 parts = [float(p) for p in bbox_param.split(",")]
-                if len(parts) == 4:
-                    qs = qs.filter(geometry__intersects=Polygon.from_bbox(parts))
+                if len(parts) != 4:
+                    raise ValueError("bbox must contain exactly 4 values")
+                qs = qs.filter(geometry__intersects=Polygon.from_bbox(parts))
             except Exception:
-                pass
+                return Response(
+                    {"error": "bbox must be lon_min,lat_min,lon_max,lat_max"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         features = []
         for z in qs[:100]:

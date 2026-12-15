@@ -117,6 +117,15 @@ async function parseErrorMessage(response: Response): Promise<string> {
   return response.statusText || `Request failed (${response.status})`;
 }
 
+function getCsrfToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split(";")
+    .map((p) => p.trim())
+    .find((p) => p.startsWith("altisignal_csrf="));
+  return match ? decodeURIComponent(match.slice("altisignal_csrf=".length)) : null;
+}
+
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { skipRefresh = false, headers: customHeaders, ...init } = options;
 
@@ -126,6 +135,13 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
   if (init.body && typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
+  }
+  const method = (init.method ?? "GET").toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method) && !headers.has("X-CSRFToken")) {
+    const csrf = getCsrfToken();
+    if (csrf) {
+      headers.set("X-CSRFToken", csrf);
+    }
   }
 
   const url = `${getBaseUrl()}${path}`;
@@ -286,9 +302,13 @@ export async function fetchDroneLive(
   sessionId: string,
   pairToken?: string
 ): Promise<DroneLiveState> {
-  const qs = pairToken ? `?pair=${encodeURIComponent(pairToken)}` : "";
-  return apiFetch<DroneLiveState>(`/api/v1/predictions/drone/${sessionId}/live/${qs}`, {
+  const headers: Record<string, string> = {};
+  if (pairToken) {
+    headers["X-Pair-Token"] = pairToken;
+  }
+  return apiFetch<DroneLiveState>(`/api/v1/predictions/drone/${sessionId}/live/`, {
     method: "GET",
+    headers,
     skipRefresh: true,
   });
 }

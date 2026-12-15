@@ -115,7 +115,8 @@ export function RouteRiskPanel({
                 className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${
                   missionBrief.verdict === "GO"
                     ? "border-signalGreen/40 bg-signalGreen/15 text-signalGreen"
-                    : missionBrief.verdict === "CAUTION"
+                    : missionBrief.verdict === "CAUTION" ||
+                        missionBrief.verdict === "INSUFFICIENT_DATA"
                       ? "border-signalYellow/40 bg-signalYellow/15 text-signalYellow"
                       : "border-signalRed/45 bg-signalRed/15 text-signalRed"
                 }`}

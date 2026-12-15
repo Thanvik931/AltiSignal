@@ -62,9 +62,10 @@ class MeasurementBatchView(APIView):
             # Celery/Redis might be offline in development or unit tests; continue safely
             pass
 
-        # Update contributor total_measurements
+        # Update contributor total_measurements atomically
+        from django.db.models import F
         request.user.__class__.objects.filter(pk=request.user.pk).update(
-            total_measurements=request.user.total_measurements + len(created)
+            total_measurements=F("total_measurements") + len(created)
         )
 
         return Response(
@@ -95,6 +96,8 @@ class MeasurementListView(APIView):
     )
     def get(self, request):
         qs = Measurement.objects.filter(is_flagged=False).select_related("contributor")
+        if not getattr(request.user, "is_admin_user", False):
+            qs = qs.filter(contributor=request.user)
 
         bbox_param = request.query_params.get("bbox")
         if bbox_param:
@@ -147,7 +150,7 @@ class MeasurementFlagView(APIView):
 
 class MeasurementStreamView(APIView):
     """
-    GET /api/v1/measurements/stream/?token=<jwt>
+    GET /api/v1/measurements/stream/
     Server-Sent Events (SSE) stream pushing newly uploaded measurements
     so the web map can refresh live when Android agents upload batches.
     """
@@ -159,8 +162,6 @@ class MeasurementStreamView(APIView):
             auth_header = request.headers.get("Authorization", "")
             if auth_header.startswith("Bearer "):
                 token_str = auth_header.split(" ", 1)[1].strip()
-        if not token_str:
-            token_str = request.query_params.get("token", "")
 
         if not token_str:
             return Response({"detail": "Authentication required."}, status=status.HTTP_401_UNAUTHORIZED)

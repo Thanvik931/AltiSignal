@@ -147,6 +147,31 @@ def test_drone_military_breach_alert_includes_phone(auth_client, test_user):
     assert res.data["airspace_status"] == "breach"
     assert res.data["registered_phone"] == "+919876543210"
     assert "legal action" in res.data["breach_alert"].lower()
+
+
+@pytest.mark.django_db
+def test_mission_brief_insufficient_data_not_go(auth_client):
+    payload = {
+        "route": {
+            "type": "LineString",
+            "coordinates": [[79.90, 19.90], [79.92, 19.92]],
+        },
+        "altitude_band": "60",
+    }
+    res = auth_client.post("/api/v1/predictions/mission-brief/", payload, format="json")
+    assert res.status_code == 200
+    assert res.data["verdict"] == "INSUFFICIENT_DATA"
+
+
+@pytest.mark.django_db
+def test_route_risk_rejects_too_many_coordinates(auth_client):
+    coords = [[78.4 + i * 0.0001, 17.4] for i in range(205)]
+    res = auth_client.post(
+        ROUTE_RISK_URL,
+        {"route": {"type": "LineString", "coordinates": coords}, "altitude_band": "60"},
+        format="json",
+    )
+    assert res.status_code == 400
     assert response.data["citations"][0]["doc_id"]
     assert response.data["live_context"]["altitude_band"] == "90"
 
@@ -173,7 +198,10 @@ def test_mobile_drone_session_and_control(auth_client, api_client):
     assert ctrl_res.data["alt_m"] > 30.0
     assert ctrl_res.data["lat"] > 17.44
 
-    live_res = api_client.get(f"/api/v1/predictions/drone/{sid}/live/?pair={pair_token}")
+    live_res = api_client.get(
+        f"/api/v1/predictions/drone/{sid}/live/",
+        HTTP_X_PAIR_TOKEN=pair_token,
+    )
     assert live_res.status_code == 200
     assert live_res.data["session_id"] == sid
 
@@ -219,3 +247,28 @@ def test_drone_military_breach_alert_includes_phone(auth_client, test_user):
     assert res.data["airspace_status"] == "breach"
     assert res.data["registered_phone"] == "+919876543210"
     assert "legal action" in res.data["breach_alert"].lower()
+
+
+@pytest.mark.django_db
+def test_mission_brief_insufficient_data_not_go(auth_client):
+    payload = {
+        "route": {
+            "type": "LineString",
+            "coordinates": [[79.90, 19.90], [79.92, 19.92]],
+        },
+        "altitude_band": "60",
+    }
+    res = auth_client.post("/api/v1/predictions/mission-brief/", payload, format="json")
+    assert res.status_code == 200
+    assert res.data["verdict"] == "INSUFFICIENT_DATA"
+
+
+@pytest.mark.django_db
+def test_route_risk_rejects_too_many_coordinates(auth_client):
+    coords = [[78.4 + i * 0.0001, 17.4] for i in range(205)]
+    res = auth_client.post(
+        ROUTE_RISK_URL,
+        {"route": {"type": "LineString", "coordinates": coords}, "altitude_band": "60"},
+        format="json",
+    )
+    assert res.status_code == 400

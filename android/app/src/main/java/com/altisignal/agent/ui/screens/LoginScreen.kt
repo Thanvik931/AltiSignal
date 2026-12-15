@@ -93,7 +93,6 @@ fun LoginScreen(
                 letterSpacing = 1.sp
             )
             Text(
-                text = "Android Measurement Agent (FR-5)",
                 text = "Measurement Agent",
                 color = Color.Gray,
                 fontSize = 14.sp
@@ -121,7 +120,6 @@ fun LoginScreen(
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it },
-                label = { Text("Contributor Username") },
                 label = { Text("Username") },
                 leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                 singleLine = true,
@@ -176,21 +174,14 @@ fun LoginScreen(
 
                     scope.launch {
                         try {
-                            val res = apiClient.login(
                             val response = apiClient.login(
                                 LoginRequest(username.trim(), password)
                             )
-                            if (res.isSuccessful && res.body() != null) {
-                                val tokens = res.body()!!
                             if (response.isSuccessful && response.body() != null) {
                                 val tokens = response.body()!!
                                 sessionManager.saveTokens(tokens.access, tokens.refresh)
                                 sessionManager.username = username.trim()
 
-                                // Fetch profile ID
-                                val profileRes = apiClient.getProfile()
-                                if (profileRes.isSuccessful && profileRes.body() != null) {
-                                    sessionManager.contributorId = profileRes.body()!!.id
                                 val profileResponse = apiClient.getProfile()
                                 if (profileResponse.isSuccessful && profileResponse.body() != null) {
                                     sessionManager.contributorId = profileResponse.body()!!.id
@@ -200,13 +191,10 @@ fun LoginScreen(
                                 onLoginSuccess()
                             } else {
                                 isLoading = false
-                                errorMessage = "Login failed: HTTP ${res.code()}"
                                 errorMessage = "Invalid credentials. Please try again."
                             }
-                        } catch (e: Exception) {
                         } catch (_: Exception) {
                             isLoading = false
-                            errorMessage = "Connection error: ${e.localizedMessage ?: "Check backend URL"}"
                             errorMessage = "Unable to reach server. Check the backend URL."
                         }
                     }
@@ -221,7 +209,6 @@ fun LoginScreen(
                 if (isLoading) {
                     CircularProgressIndicator(color = Color.Black, strokeWidth = 2.dp)
                 } else {
-                    Text(text = "Connect Agent", color = Color.Black, fontWeight = FontWeight.SemiBold)
                     Text(
                         text = "Connect Agent",
                         color = Color.Black,

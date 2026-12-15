@@ -49,8 +49,19 @@ class Command(BaseCommand):
         parser.add_argument("--contributors", type=int, default=5, help="Number of contributor accounts.")
 
     def handle(self, *args, **options):
+        from django.conf import settings
+        from django.core.management.base import CommandError
+        import os
+        import secrets
+
+        if not getattr(settings, "DEBUG", False):
+            raise CommandError(
+                "seed_data is disabled when DEBUG=False to prevent seeding dev accounts in production."
+            )
+
         n_measurements = options["count"]
         n_contributors = options["contributors"]
+        dev_password = os.environ.get("SEED_CONTRIBUTOR_PASSWORD") or secrets.token_urlsafe(12)
 
         self.stdout.write("Creating contributors...")
         contributors = []
@@ -62,22 +73,22 @@ class Command(BaseCommand):
             c = Contributor.objects.create_user(
                 username=username,
                 email=f"{username}@altisignal.dev",
-                password="AltiSignal2026!",
+                password=dev_password,
                 organisation="KL University" if i == 0 else random.choice(["NCC Cadet", "GITAM", "IIIT-H"]),
                 role=ContributorRole.CONTRIBUTOR,
             )
             contributors.append(c)
             self.stdout.write(f"  Created: {username}")
 
-        # Create admin
-        if not Contributor.objects.filter(username="admin").exists():
+        admin_password = os.environ.get("SEED_ADMIN_PASSWORD")
+        if admin_password and not Contributor.objects.filter(username="admin").exists():
             Contributor.objects.create_superuser(
                 username="admin",
                 email="admin@altisignal.dev",
-                password="AltiAdmin2026!",
+                password=admin_password,
                 role=ContributorRole.ADMIN,
             )
-            self.stdout.write("  Created: admin (superuser)")
+            self.stdout.write("  Created: admin (superuser from SEED_ADMIN_PASSWORD)")
 
         self.stdout.write(f"\nCreating {n_measurements} measurements...")
         base_time = datetime.now(timezone.utc) - timedelta(days=7)
@@ -222,5 +233,4 @@ class Command(BaseCommand):
             AirspaceZone.objects.bulk_create(zones)
             self.stdout.write(f"   Seeded {len(zones)} DigitalSky-style AirspaceZone rings.")
 
-        self.stdout.write("   Login: admin / AltiAdmin2026!")
-        self.stdout.write("   Login: contributor_1 / AltiSignal2026!")
+        self.stdout.write("   Create a superuser manually via: python manage.py createsuperuser")

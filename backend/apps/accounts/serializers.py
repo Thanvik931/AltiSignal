@@ -4,6 +4,7 @@ FR-10: JWT auth with contributor and admin roles.
 """
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 
 Contributor = get_user_model()
 
@@ -19,6 +20,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if attrs["password"] != attrs.pop("password2"):
             raise serializers.ValidationError({"password": "Passwords do not match."})
+        validate_password(attrs["password"])
         return attrs
 
     def create(self, validated_data):
