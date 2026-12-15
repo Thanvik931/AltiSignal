@@ -65,8 +65,6 @@ fun LoginScreen(
     apiClient: AltiSignalApi,
     onLoginSuccess: () -> Unit
 ) {
-    var username by remember { mutableStateOf(sessionManager.username ?: "contributor_1") }
-    var password by remember { mutableStateOf("AltiSignal2026!") }
     var username by remember { mutableStateOf(sessionManager.username ?: "") }
     var password by remember { mutableStateOf("") }
     var serverUrl by remember { mutableStateOf(sessionManager.serverUrl) }

@@ -2,8 +2,9 @@
 Route-risk prediction view.
 FR-9: POST /route-risk — GeoJSON LineString + altitude → risk per segment.
 """
-import time
 import json
+import math
+import time
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -152,6 +153,11 @@ class DroneSessionCreateView(APIView):
             alt_m = float(request.data.get("alt_m", 30.0))
         except (TypeError, ValueError):
             return Response({"detail": "Invalid coordinates"}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not (math.isfinite(lat) and math.isfinite(lng) and math.isfinite(alt_m)):
+            return Response({"detail": "Invalid coordinates"}, status=status.HTTP_400_BAD_REQUEST)
+        if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0 and 0.0 <= alt_m <= 500.0):
+            return Response({"detail": "Coordinates out of range"}, status=status.HTTP_400_BAD_REQUEST)
 
         session, raw_token = create_drone_session(request.user, lat=lat, lng=lng, alt_m=alt_m)
         data = serialize_drone_session(session)

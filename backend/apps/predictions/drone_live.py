@@ -150,11 +150,18 @@ def apply_stick_command(
     dt = 0.25  # ~4 Hz / step responsiveness
     max_speed = 14.0
 
-    # Clamp stick inputs to [-1, 1]
-    fwd = max(-1.0, min(1.0, float(fwd)))
-    right = max(-1.0, min(1.0, float(right)))
-    yaw = max(-1.0, min(1.0, float(yaw)))
-    climb = max(-1.0, min(1.0, float(climb)))
+    # Clamp stick inputs to [-1, 1] and guard against NaN/Inf
+    def _clamp_stick(val: float) -> float:
+        try:
+            f = float(val)
+        except (TypeError, ValueError):
+            return 0.0
+        return max(-1.0, min(1.0, f)) if math.isfinite(f) else 0.0
+
+    fwd = _clamp_stick(fwd)
+    right = _clamp_stick(right)
+    yaw = _clamp_stick(yaw)
+    climb = _clamp_stick(climb)
 
     session.heading_deg = (session.heading_deg + yaw * 18.0) % 360.0
     session.alt_m = max(0.0, min(150.0, round(session.alt_m + climb * 3.5, 1)))
