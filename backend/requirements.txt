@@ -1,11 +1,11 @@
-Django==5.0.6
-djangorestframework==3.15.2
-djangorestframework-gis==1.0
-django-cors-headers==4.4.0
+Django>=5.2,<5.3
+djangorestframework>=3.16.0
+djangorestframework-gis>=1.1
+django-cors-headers>=4.7.0
 django-environ==0.11.2
-djangorestframework-simplejwt==5.3.1
-django-filter==24.2
-psycopg2-binary==2.9.9
+djangorestframework-simplejwt>=5.5.0
+django-filter>=24.3
+psycopg2-binary>=2.9.10
 # GDAL is installed as a system package in Docker (libgdal-dev).
 # The Python binding version must match the system GDAL version.
 # In the Docker image (Debian bookworm / postgis:16-3.4) GDAL 3.6.x ships.
@@ -13,8 +13,8 @@ psycopg2-binary==2.9.9
 # so that the version is auto-detected. If you run locally, pin to your GDAL version.
 # GDAL==<your-system-gdal-version>
 celery==5.4.0
-django-celery-beat==2.6.0
-django-celery-results==2.5.1
+django-celery-beat>=2.8.0
+django-celery-results>=2.6.0
 redis==5.0.7
 h3>=4.1.0
 geojson==3.1.0
@@ -28,6 +28,7 @@ pytest==8.2.2
 pytest-django==4.8.0
 factory-boy==3.3.1
 Faker==26.0.0
-gunicorn==22.0.0
-whitenoise==6.7.0
-drf-spectacular==0.27.2
+gunicorn>=23.0.0
+whitenoise>=6.8.2
+drf-spectacular>=0.28.0
+sentry-sdk[django]>=2.19.0

@@ -66,11 +66,13 @@ class TelephonyCollector(context: Context) {
 
     // ---- LTE extraction ----
 
-    private fun extractLte(cell: CellInfoLte, operator: String): RfMetrics {
+    private fun extractLte(cell: CellInfoLte, operator: String): RfMetrics? {
         val signal: CellSignalStrengthLte = cell.cellSignalStrength
         val identity = cell.cellIdentity
 
-        val rsrp = signal.rsrp.toDouble().coerceIn(-140.0, -40.0)
+        val rawRsrp = signal.rsrp
+        if (rawRsrp == CellInfo.UNAVAILABLE || rawRsrp !in -140..-40) return null
+        val rsrp = rawRsrp.toDouble()
         val rsrq = signal.rsrq.takeUnless { it == CellInfo.UNAVAILABLE }?.toDouble()
         val sinr = signal.rssnr.takeUnless { it == CellInfo.UNAVAILABLE }?.toDouble()
 
@@ -87,7 +89,7 @@ class TelephonyCollector(context: Context) {
 
     // ---- 5G NR extraction (API 29+) ----
 
-    private fun extractNr(cell: CellInfoNr, operator: String): RfMetrics {
+    private fun extractNr(cell: CellInfoNr, operator: String): RfMetrics? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             return extractGeneric(cell, operator)
         }
@@ -95,10 +97,11 @@ class TelephonyCollector(context: Context) {
         val signal = cell.cellSignalStrength as? CellSignalStrengthNr
         val identity = cell.cellIdentity as? android.telephony.CellIdentityNr
 
-        val rsrp = signal?.ssRsrp
-            ?.takeIf { it != CellInfo.UNAVAILABLE }
-            ?.toDouble()
-            ?.coerceIn(-140.0, -40.0) ?: -100.0
+        val rawRsrp = signal?.ssRsrp
+        if (rawRsrp == null || rawRsrp == CellInfo.UNAVAILABLE || rawRsrp !in -140..-40) {
+            return null
+        }
+        val rsrp = rawRsrp.toDouble()
         val rsrq = signal?.ssRsrq?.takeUnless { it == CellInfo.UNAVAILABLE }?.toDouble()
         val sinr = signal?.ssSinr?.takeUnless { it == CellInfo.UNAVAILABLE }?.toDouble()
 
@@ -114,8 +117,10 @@ class TelephonyCollector(context: Context) {
 
     // ---- Generic fallback ----
 
-    private fun extractGeneric(cell: CellInfo, operator: String): RfMetrics {
-        val rsrp = cell.cellSignalStrength.dbm.toDouble().coerceIn(-140.0, -40.0)
+    private fun extractGeneric(cell: CellInfo, operator: String): RfMetrics? {
+        val rawDbm = cell.cellSignalStrength.dbm
+        if (rawDbm == CellInfo.UNAVAILABLE || rawDbm !in -140..-40) return null
+        val rsrp = rawDbm.toDouble()
         return RfMetrics(rsrp, null, null, "", null, "Generic", "Cellular", operator)
     }
 
@@ -139,9 +144,10 @@ class TelephonyCollector(context: Context) {
     private fun nrarfcnToBand(nrarfcn: Int): String = when (nrarfcn) {
         in 151600..160600 -> "28"
         in 361000..376000 -> "3"
-        in 422000..434000 -> "78"
+        in 422000..434000 -> "1"
         in 499200..537999 -> "41"
-        in 620000..680000 -> "77"
+        in 620000..653333 -> "78"
+        in 653334..680000 -> "77"
         else              -> "NR_$nrarfcn"
     }
 }

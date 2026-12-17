@@ -83,6 +83,8 @@ class RecordingService : Service() {
         currentSessionId = sessionId
         _isRecording.value = true
         _activeSessionId.value = sessionId
+        barometerCollector.calibrateGroundReference()
+        var groundGpsAltitudeM: Double? = locationCollector.currentFix.value?.altitude
 
         startForeground(NOTIFICATION_ID, buildNotification("Recording at 1 Hz…"))
 
@@ -100,7 +102,11 @@ class RecordingService : Service() {
                 val baroAltitude = barometerCollector.getRelativeAltitudeMeters()
 
                 if (rf != null && fix != null) {
-                    val finalAltitude = if (baroAltitude > 0) baroAltitude else fix.altitude
+                    if (groundGpsAltitudeM == null) {
+                        groundGpsAltitudeM = fix.altitude
+                    }
+                    val gpsAgl = (fix.altitude - (groundGpsAltitudeM ?: fix.altitude)).coerceAtLeast(0.0)
+                    val finalAltitude = baroAltitude ?: gpsAgl
                     val band = selectedAltitudeBand.ifBlank {
                         AltitudeClassifier.classify(finalAltitude)
                     }

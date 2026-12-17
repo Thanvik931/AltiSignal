@@ -5,6 +5,7 @@ FR-7, FR-8: Aggregate measurements into CellStat after each batch upload.
 from celery import shared_task
 from django.db import transaction
 from django.contrib.gis.geos import Point
+import math
 import numpy as np
 import logging
 from apps.cells.h3_utils import cell_to_latlng
@@ -56,11 +57,16 @@ def _aggregate_cell(h3_idx, altitude_band, threshold, Measurement, CellStat):
         contributor__reputation_weight__gt=0.0,
     ).values_list("rsrp", "rsrq", "sinr", "contributor__reputation_weight")
 
-    rsrp_pairs = [(r[0], float(r[3] or 1.0)) for r in readings if r[0] is not None]
-    rsrq_vals = [r[1] for r in readings if r[1] is not None]
-    sinr_vals = [r[2] for r in readings if r[2] is not None]
+    rsrp_pairs = [
+        (r[0], float(r[3] or 1.0))
+        for r in readings
+        if r[0] is not None and math.isfinite(r[0])
+    ]
+    rsrq_vals = [r[1] for r in readings if r[1] is not None and math.isfinite(r[1])]
+    sinr_vals = [r[2] for r in readings if r[2] is not None and math.isfinite(r[2])]
 
     if not rsrp_pairs:
+        CellStat.objects.filter(h3_index=h3_idx, altitude_band=altitude_band).delete()
         return
 
     rsrp_vals = [p[0] for p in rsrp_pairs]

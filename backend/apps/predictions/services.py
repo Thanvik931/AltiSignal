@@ -86,7 +86,13 @@ def _score_segment_model(
     probs = [float(p) for p in preds]
     prob = max(0.0, min(1.0, float(sum(probs) / len(probs))))
 
-    mean_rsrps = [row["mean_rsrp"] for row in feature_rows if row.get("mean_rsrp") is not None]
+    mean_rsrps = list(
+        CellStat.objects.filter(
+            h3_index__in=h3_indices,
+            altitude_band=altitude_band,
+            mean_rsrp__isnull=False,
+        ).values_list("mean_rsrp", flat=True)
+    )
     mean_rsrp = float(sum(mean_rsrps) / len(mean_rsrps)) if mean_rsrps else None
     data_coverage = len(feature_rows) / max(len(h3_indices), 1)
     risk_level = _risk_level(prob)

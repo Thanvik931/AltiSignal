@@ -274,6 +274,11 @@ export function RouteRiskPanel({
           </table>
         </div>
       </div>
+
+      <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
+        <strong>Advisory Beta:</strong> {result.advisory} Airspace zones are sourced from
+        AltiSignal&apos;s local database, not an official live DigitalSky feed.
+      </p>
     </section>
   );
 }

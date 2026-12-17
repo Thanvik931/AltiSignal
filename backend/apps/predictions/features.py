@@ -4,6 +4,7 @@ Feature engineering for H3 cell link-loss prediction.
 from functools import lru_cache
 import logging
 
+import h3
 import pandas as pd
 from django.conf import settings
 
@@ -29,17 +30,13 @@ DEFAULT_BUILDING_HEIGHT_M = 15.0
 DEFAULT_TOWER_DISTANCE_M = 500.0
 
 FEATURE_COLUMNS = [
-    "mean_rsrp",
-    "variance_rsrp",
-    "mean_rsrq",
-    "mean_sinr",
-    "sample_count",
     "altitude_meters",
     "h3_resolution",
     "lat",
     "lon",
     "building_height_estimate",
     "distance_to_nearest_tower",
+    "neighbor_mean_rsrp",
 ]
 
 
@@ -85,10 +82,33 @@ def _get_building_height_estimate(lat: float, lon: float) -> float:
     return _estimate_building_height_cached(round(float(lat), 3), round(float(lon), 3))
 
 
-def extract_cell_features(h3_index: str, altitude_band: str) -> dict | None:
+def _get_neighbor_mean_rsrp(h3_index: str, altitude_band: str) -> float:
+    """Spatial context from adjacent H3 k-ring=1 cells, excluding the target cell itself."""
+    try:
+        neighbors = [n for n in h3.grid_disk(h3_index, 1) if n != h3_index]
+        vals = list(
+            CellStat.objects.filter(
+                h3_index__in=neighbors,
+                altitude_band=altitude_band,
+                mean_rsrp__isnull=False,
+            ).values_list("mean_rsrp", flat=True)
+        )
+        if vals:
+            return float(sum(vals) / len(vals))
+    except Exception:
+        pass
+    return -95.0
+
+
+def extract_cell_features(
+    h3_index: str,
+    altitude_band: str,
+    allow_unseen: bool = False,
+) -> dict | None:
     """
-    Extract feature dictionary for a single (h3_index, altitude_band) cell.
-    Returns None if no matching CellStat exists.
+    Extract non-leaky spatial/environmental feature dictionary for a single
+    (h3_index, altitude_band) cell.
+    Returns None if no matching CellStat exists unless allow_unseen=True.
     """
     band_str = str(altitude_band)
     cell_stat = CellStat.objects.filter(
@@ -96,10 +116,10 @@ def extract_cell_features(h3_index: str, altitude_band: str) -> dict | None:
         altitude_band=band_str,
     ).first()
 
-    if cell_stat is None:
+    if cell_stat is None and not allow_unseen:
         return None
 
-    if cell_stat.centroid is not None:
+    if cell_stat is not None and cell_stat.centroid is not None:
         lon = float(cell_stat.centroid.x)
         lat = float(cell_stat.centroid.y)
     else:
@@ -108,18 +128,6 @@ def extract_cell_features(h3_index: str, altitude_band: str) -> dict | None:
         except Exception as exc:
             logger.warning("Failed centroid fallback for H3 '%s': %s", h3_index, exc)
             lat, lon = 0.0, 0.0
-
-    mean_rsrp = float(cell_stat.mean_rsrp) if cell_stat.mean_rsrp is not None else -100.0
-    p10_rsrp = float(cell_stat.p10_rsrp) if cell_stat.p10_rsrp is not None else mean_rsrp
-    p50_rsrp = float(cell_stat.p50_rsrp) if cell_stat.p50_rsrp is not None else mean_rsrp
-    variance_rsrp = float(cell_stat.variance_rsrp) if cell_stat.variance_rsrp is not None else 0.0
-    mean_rsrq = float(cell_stat.mean_rsrq) if cell_stat.mean_rsrq is not None else -10.0
-    mean_sinr = float(cell_stat.mean_sinr) if cell_stat.mean_sinr is not None else 0.0
-    fraction_below = (
-        float(cell_stat.fraction_below_threshold)
-        if cell_stat.fraction_below_threshold is not None
-        else 0.0
-    )
 
     altitude_meters = ALTITUDE_BAND_MAP.get(band_str)
     if altitude_meters is None:
@@ -131,17 +139,13 @@ def extract_cell_features(h3_index: str, altitude_band: str) -> dict | None:
     h3_resolution = int(getattr(settings, "H3_RESOLUTION", 8))
 
     return {
-        "mean_rsrp": mean_rsrp,
-        "variance_rsrp": variance_rsrp,
-        "mean_rsrq": mean_rsrq,
-        "mean_sinr": mean_sinr,
-        "sample_count": int(cell_stat.count),
         "altitude_meters": int(altitude_meters),
         "h3_resolution": h3_resolution,
         "lat": float(lat),
         "lon": float(lon),
         "building_height_estimate": _get_building_height_estimate(lat, lon),
         "distance_to_nearest_tower": DEFAULT_TOWER_DISTANCE_M,
+        "neighbor_mean_rsrp": _get_neighbor_mean_rsrp(h3_index, band_str),
     }
 
 

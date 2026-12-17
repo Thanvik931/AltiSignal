@@ -23,6 +23,7 @@ services:
 
   backend:
     restart: unless-stopped
+    ports: !reset []
     networks:
       - internal
       - default
@@ -49,5 +50,50 @@ services:
 
   frontend:
     restart: unless-stopped
+    ports: !reset []
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL to your HTTPS domain}
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL to your HTTPS domain}
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: altisignal_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:?Set DOMAIN_NAME for automatic HTTPS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+
+  db-backup:
+    image: postgres:16-alpine
+    container_name: altisignal_db_backup
+    restart: unless-stopped
     networks:
-      - default
+      - internal
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in production}
+    volumes:
+      - ./backups:/backups
+    entrypoint: >
+      sh -c "while true; do
+        pg_dump -h postgres -U ${POSTGRES_USER:-altisignal} -d ${POSTGRES_DB:-altisignal} | gzip > /backups/altisignal_$(date +%Y%m%d_%H%M%S).sql.gz;
+        find /backups -name '*.sql.gz' -mtime +14 -delete;
+        sleep 86400;
+      done"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

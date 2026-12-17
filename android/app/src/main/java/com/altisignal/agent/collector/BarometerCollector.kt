@@ -56,11 +56,11 @@ class BarometerCollector(context: Context) : SensorEventListener {
     }
 
     /**
-     * Returns height in metres above the ground reference.
-     * Falls back to standard atmosphere if no reference is calibrated.
+     * Returns height in metres above the ground reference, or null if no
+     * barometer reading is available yet.
      */
-    fun getRelativeAltitudeMeters(): Double {
-        val currentP = _currentPressureHpa.value ?: return 0.0
+    fun getRelativeAltitudeMeters(): Double? {
+        val currentP = _currentPressureHpa.value ?: return null
         val baseP = groundReferencePressureHpa ?: SensorManager.PRESSURE_STANDARD_ATMOSPHERE
         return SensorManager.getAltitude(baseP, currentP)
             .toDouble()
@@ -71,10 +71,13 @@ class BarometerCollector(context: Context) : SensorEventListener {
         if (event?.sensor?.type != Sensor.TYPE_PRESSURE) return
         val pressureHpa = event.values[0]
         _currentPressureHpa.value = pressureHpa
+        if (groundReferencePressureHpa == null) {
+            groundReferencePressureHpa = pressureHpa
+        }
         _altitudeMeters.value = SensorManager.getAltitude(
-            SensorManager.PRESSURE_STANDARD_ATMOSPHERE,
+            groundReferencePressureHpa ?: SensorManager.PRESSURE_STANDARD_ATMOSPHERE,
             pressureHpa
-        ).toDouble()
+        ).toDouble().coerceAtLeast(0.0)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {

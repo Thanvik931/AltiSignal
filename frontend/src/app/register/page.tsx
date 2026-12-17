@@ -17,6 +17,7 @@ export default function RegisterPage() {
   const [organisation, setOrganisation] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
+  const [dpdpConsent, setDpdpConsent] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,6 +61,10 @@ export default function RegisterPage() {
     }
     if (password !== password2) {
       setError("Passwords do not match.");
+      return;
+    }
+    if (!dpdpConsent) {
+      setError("Please accept the Privacy Policy and data processing consent.");
       return;
     }
 
@@ -224,6 +229,23 @@ export default function RegisterPage() {
             />
           </div>
         </div>
+
+        <label className="flex items-start gap-2.5 pt-1 text-xs text-slate-600 dark:text-slate-400">
+          <input
+            type="checkbox"
+            checked={dpdpConsent}
+            onChange={(e) => setDpdpConsent(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-[#d9d5cc] accent-signalCyan dark:border-darkBorder"
+          />
+          <span>
+            I consent to AltiSignal processing my location, RF telemetry, and optional mobile number
+            per the{" "}
+            <Link href="/privacy" className="font-semibold text-sky-700 underline dark:text-signalCyan">
+              Privacy Policy
+            </Link>
+            .
+          </span>
+        </label>
 
         <button
           type="submit"

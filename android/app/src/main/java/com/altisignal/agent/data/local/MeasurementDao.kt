@@ -21,7 +21,7 @@ interface MeasurementDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(measurements: List<MeasurementEntity>)
 
-    @Query("SELECT * FROM measurements WHERE isUploaded = 0 AND uploadAttempts < 5 ORDER BY id ASC LIMIT :limit")
+    @Query("SELECT * FROM measurements WHERE isUploaded = 0 AND uploadAttempts < 100 ORDER BY id ASC LIMIT :limit")
     suspend fun getUnuploadedBatch(limit: Int = 500): List<MeasurementEntity>
 
     @Query("UPDATE measurements SET isUploaded = 1 WHERE id IN (:ids)")

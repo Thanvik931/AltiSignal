@@ -28,6 +28,7 @@ jobs:
       DATABASE_URL: postgis://test:test@localhost:5432/test_altisignal
       SECRET_KEY: ci-test-secret-key-not-for-production
       DEBUG: "false"
+      SECURE_SSL_REDIRECT: "false"
       ALLOWED_HOSTS: "localhost,127.0.0.1,testserver"
       CELERY_BROKER_URL: redis://localhost:6379/0
       CELERY_RESULT_BACKEND: redis://localhost:6379/0

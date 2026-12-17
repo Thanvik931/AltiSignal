@@ -29,6 +29,8 @@ class NetworkClient(private val sessionManager: SessionManager) {
     @Volatile
     private var cachedBaseUrl: String = ""
 
+    private val refreshLock = Any()
+
     private val authInterceptor = Interceptor { chain ->
         val original = chain.request()
         val token = sessionManager.accessToken
@@ -43,10 +45,10 @@ class NetworkClient(private val sessionManager: SessionManager) {
 
         var response = chain.proceed(request)
 
-        // Transparent token refresh on 401 (single attempt)
+        // Transparent token refresh on 401 (synchronized single attempt)
         if (response.code == 401 && !sessionManager.refreshToken.isNullOrBlank()) {
-            response.close()
-            if (refreshAccessToken()) {
+            if (refreshAccessToken(token)) {
+                response.close()
                 val retryRequest = original.newBuilder()
                     .header("Authorization", "Bearer ${sessionManager.accessToken}")
                     .build()
@@ -57,7 +59,12 @@ class NetworkClient(private val sessionManager: SessionManager) {
         response
     }
 
-    private fun refreshAccessToken(): Boolean {
+    private fun refreshAccessToken(failedAccessToken: String?): Boolean = synchronized(refreshLock) {
+        // Another concurrent request may have already rotated the token
+        val currentAccess = sessionManager.accessToken
+        if (!currentAccess.isNullOrBlank() && currentAccess != failedAccessToken) {
+            return true
+        }
         val refresh = sessionManager.refreshToken ?: return false
         return try {
             val plainClient = OkHttpClient.Builder()

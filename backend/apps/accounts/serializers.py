@@ -17,6 +17,12 @@ class RegisterSerializer(serializers.ModelSerializer):
         model = Contributor
         fields = ["username", "email", "password", "password2", "organisation", "phone_number"]
 
+    def validate_email(self, value):
+        email = (value or "").strip().lower()
+        if email and Contributor.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return email
+
     def validate(self, attrs):
         if attrs["password"] != attrs.pop("password2"):
             raise serializers.ValidationError({"password": "Passwords do not match."})

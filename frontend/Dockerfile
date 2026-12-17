@@ -11,7 +11,9 @@ RUN if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm ins
 COPY . .
 
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
+ARG NEXT_PUBLIC_LAN_HOST=""
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_LAN_HOST=$NEXT_PUBLIC_LAN_HOST
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN mkdir -p public && pnpm build

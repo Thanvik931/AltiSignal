@@ -3,6 +3,7 @@ Serializers for the measurements app.
 FR-6: POST /measurements — batch accept + validate.
 """
 from datetime import timedelta
+import math
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
@@ -34,19 +35,40 @@ class MeasurementSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "h3_index", "created_at"]
 
     def validate_rsrp(self, value):
-        if not (-140.0 <= value <= -40.0):
+        if not math.isfinite(value) or not (-140.0 <= value <= -40.0):
             raise serializers.ValidationError(
                 f"RSRP {value} dBm is outside plausible range [-140, -40]."
             )
         return value
 
+    def validate_altitude(self, value):
+        if not math.isfinite(value) or not (0.0 <= value <= 1000.0):
+            raise serializers.ValidationError(
+                f"Altitude {value} m must be a finite number between 0 and 1000."
+            )
+        return value
+
+    def validate_rsrq(self, value):
+        if value is not None and (not math.isfinite(value) or not (-40.0 <= value <= 0.0)):
+            raise serializers.ValidationError(
+                f"RSRQ {value} dB must be a finite number between -40 and 0."
+            )
+        return value
+
+    def validate_sinr(self, value):
+        if value is not None and (not math.isfinite(value) or not (-30.0 <= value <= 50.0)):
+            raise serializers.ValidationError(
+                f"SINR {value} dB must be a finite number between -30 and 50."
+            )
+        return value
+
     def validate_longitude(self, value):
-        if not (-180.0 <= value <= 180.0):
+        if not math.isfinite(value) or not (-180.0 <= value <= 180.0):
             raise serializers.ValidationError("Longitude must be between -180 and 180.")
         return value
 
     def validate_latitude(self, value):
-        if not (-90.0 <= value <= 90.0):
+        if not math.isfinite(value) or not (-90.0 <= value <= 90.0):
             raise serializers.ValidationError("Latitude must be between -90 and 90.")
         return value
 

@@ -209,14 +209,19 @@ class MeasurementFlagView(APIView):
         m.is_flagged = True
         m.flag_reason = reason
         m.save(update_fields=["is_flagged", "flag_reason"])
+        if m.h3_index:
+            from apps.cells.models import CellStat
+            from apps.cells.tasks import _aggregate_cell
+            threshold = getattr(settings, "LINK_LOSS_RSRP_THRESHOLD", -110)
+            _aggregate_cell(m.h3_index, m.altitude_band, threshold, Measurement, CellStat)
         return Response({"flagged": True, "reason": reason})
 
 
 class MeasurementStreamView(APIView):
     """
     GET /api/v1/measurements/stream/
-    Non-blocking SSE endpoint returning the contributor's latest measurements
-    with a 5s client reconnect interval (never holds a Gunicorn worker thread).
+    Non-blocking SSE endpoint using `Last-Event-ID` cursor so 5s EventSource
+    reconnects never replay historical measurements.
     """
     permission_classes = [IsAuthenticated]
 
@@ -226,22 +231,26 @@ class MeasurementStreamView(APIView):
         if not getattr(user, "is_admin_user", False):
             qs = qs.filter(contributor=user)
 
-        since_id = 0
-        try:
-            since_id = max(0, int(request.query_params.get("last_id", 0)))
-        except (TypeError, ValueError):
-            since_id = 0
-
-        new_rows = list(
-            qs.filter(id__gt=since_id)
-            .order_by("id")
-            .values("id", "h3_index", "altitude_band", "rsrp", "operator", "timestamp")[:25]
-        )
-        last_id = new_rows[-1]["id"] if new_rows else since_id
+        raw_cursor = request.headers.get("Last-Event-ID") or request.query_params.get("last_id")
+        if raw_cursor is None:
+            latest_id = qs.order_by("-id").values_list("id", flat=True).first() or 0
+            new_rows = []
+            last_id = latest_id
+        else:
+            try:
+                since_id = max(0, int(raw_cursor))
+            except (TypeError, ValueError):
+                since_id = 0
+            new_rows = list(
+                qs.filter(id__gt=since_id)
+                .order_by("id")
+                .values("id", "h3_index", "altitude_band", "rsrp", "operator", "timestamp")[:25]
+            )
+            last_id = new_rows[-1]["id"] if new_rows else since_id
 
         def event_stream():
             yield "retry: 5000\n"
-            yield f"event: connected\ndata: {json.dumps({'last_id': last_id})}\n\n"
+            yield f"id: {last_id}\nevent: connected\ndata: {json.dumps({'last_id': last_id})}\n\n"
             if new_rows:
                 payload = {
                     "count": len(new_rows),
@@ -249,7 +258,7 @@ class MeasurementStreamView(APIView):
                     "latest_rsrp": new_rows[-1]["rsrp"],
                     "h3_indices": list({r["h3_index"] for r in new_rows if r["h3_index"]}),
                 }
-                yield f"event: measurement\ndata: {json.dumps(payload)}\n\n"
+                yield f"id: {last_id}\nevent: measurement\ndata: {json.dumps(payload)}\n\n"
 
         response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
         response["Cache-Control"] = "no-cache"

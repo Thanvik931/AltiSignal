@@ -30,16 +30,6 @@ export class ApiError extends Error {
 
 export function getBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-  if (typeof window !== "undefined") {
-    const host = window.location.hostname;
-    if (
-      host !== "localhost" &&
-      host !== "127.0.0.1" &&
-      (configured.includes("localhost") || configured.includes("127.0.0.1"))
-    ) {
-      return `${window.location.protocol}//${host}:8000`;
-    }
-  }
   return configured.replace(/\/+$/, "");
 }
 
@@ -109,6 +99,20 @@ async function parseErrorMessage(response: Response): Promise<string> {
       }
       if (typeof record.error === "string") {
         return record.error;
+      }
+      if (Array.isArray(record.non_field_errors) && record.non_field_errors.length > 0) {
+        return record.non_field_errors.map(String).join(" ");
+      }
+      const fieldMessages: string[] = [];
+      for (const [key, val] of Object.entries(record)) {
+        if (Array.isArray(val) && val.length > 0) {
+          fieldMessages.push(`${key}: ${val.map(String).join(" ")}`);
+        } else if (typeof val === "string" && val.trim()) {
+          fieldMessages.push(`${key}: ${val}`);
+        }
+      }
+      if (fieldMessages.length > 0) {
+        return fieldMessages.join(" | ");
       }
     }
   } catch {

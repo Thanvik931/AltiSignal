@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import maplibregl from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
 import QRCode from "qrcode";
 import { useAuth } from "@/hooks/useAuth";
 import { createDroneSession, fetchDroneLive } from "@/lib/api";

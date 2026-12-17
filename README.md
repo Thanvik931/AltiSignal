@@ -37,7 +37,7 @@ Ground-level cellular coverage maps lie to drone operators. Base-station antenna
 | **Unified Mission Brief (`GO` / `CAUTION` / `NO-GO`)** | Combines XGBoost RF link-loss probability with exact PostGIS `AirspaceZone` intersections & suggests the safest legal altitude |
 | **RAG Flight Copilot (+ Optional Ollama)** | Grounded DGCA & 3GPP Q&A with cited rules, live telemetry context, and optional local Ollama (`USE_OLLAMA=True`) synthesis |
 | **Two-Screen Laptop + Mobile Pairing** | Plan routes on `/map` (laptop) and scan the QR code to fly from `/controller` (mobile) with live telemetry sync |
-| **Real-Tower Dataset + XGBoost ML** | Imports OpenCelliD CSVs or calibrated 3GPP TR 36.777 UMa-AV tower propagation across 18+ Indian cities; trains versioned XGBoost classifiers |
+| **Synthetic 3GPP UMa-AV Dataset + XGBoost ML** | Imports OpenCelliD tower coordinates or built-in India tower coordinates and generates synthetic 3GPP TR 36.777 UMa-AV propagation samples across 18+ Indian cities; trains versioned XGBoost classifiers |
 | **Real-Time SSE Updates** | Streams newly uploaded Android batches to the web map via `EventSource` (`withCredentials: true`) |
 | **Android 1 Hz Collector** | Offline-first Room SQLite buffer, WorkManager batch sync, `EncryptedSharedPreferences`, ProGuard/R8, and strict `network_security_config.xml` |
 
@@ -85,7 +85,7 @@ flowchart LR
    # docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
    ```
 
-3. **Run migrations, seed sample data + airspace zones, import real-tower dataset, and train XGBoost:**
+3. **Run migrations, seed sample data + airspace zones, generate synthetic 3GPP UMa-AV dataset, and train XGBoost:**
    ```bash
    docker compose exec backend python manage.py migrate
    docker compose exec backend python manage.py seed_data --count 500

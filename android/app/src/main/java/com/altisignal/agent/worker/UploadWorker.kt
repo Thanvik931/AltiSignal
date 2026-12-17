@@ -51,13 +51,14 @@ class UploadWorker(
                         dao.pruneOldUploaded(maxId - 1000L)
                     }
                     batches++
-                } else {
+                } else if (response.code() in 400..499) {
                     dao.incrementAttempts(ids)
-                    return if (response.code() in 400..499) Result.failure() else Result.retry()
+                    return Result.failure()
+                } else {
+                    return Result.retry()
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Upload batch failed, will retry", e)
-                dao.incrementAttempts(ids)
                 return Result.retry()
             }
         }

@@ -225,3 +225,158 @@ def test_P13_partial_batch_accepts_valid_readings(auth_client):
     assert r.status_code == 201
     assert r.data["accepted"] == 99
     assert r.data["rejected"] == 1
+
+
+@pytest.mark.django_db
+def test_sse_last_event_id_prevents_replay(auth_client, test_user):
+    m = Measurement.objects.create(
+        contributor=test_user,
+        timestamp=timezone.now(),
+        location=Point(78.49, 17.38, srid=4326),
+        altitude=60,
+        altitude_band="60",
+        rsrp=-90,
+    )
+    # Initial connect without Last-Event-ID emits id: <latest_id> and does not replay old rows
+    r1 = auth_client.get("/api/v1/measurements/stream/")
+    body1 = b"".join(r1.streaming_content).decode("utf-8")
+    assert f"id: {m.id}" in body1
+    assert "event: measurement" not in body1
+
+    # Reconnect with Last-Event-ID matching latest_id emits no duplicate measurement event
+    r2 = auth_client.get("/api/v1/measurements/stream/", HTTP_LAST_EVENT_ID=str(m.id))
+    body2 = b"".join(r2.streaming_content).decode("utf-8")
+    assert "event: measurement" not in body2
+
+
+@pytest.mark.django_db
+def test_health_endpoint_ok(api_client):
+    r = api_client.get("/api/v1/health/")
+    assert r.status_code == 200
+    assert r.data["status"] == "ok"
+
+
+@pytest.mark.django_db
+def test_csrf_trusted_origins_allows_nextjs_cookie_post(test_user):
+    c = APIClient(enforce_csrf_checks=True)
+    r = c.post(
+        "/api/v1/auth/cookie/login/",
+        {"username": "tester", "password": "TestPass123!"},
+        format="json",
+        HTTP_HOST="localhost:8000",
+        HTTP_ORIGIN="http://localhost:3000",
+    )
+    assert r.status_code == 200
+    csrf = c.cookies["altisignal_csrf"].value
+    route = {
+        "route": {"type": "LineString", "coordinates": [[78.40, 17.40], [78.41, 17.41]]},
+        "altitude_band": "60",
+    }
+    r2 = c.post(
+        "/api/v1/predictions/route-risk/",
+        route,
+        format="json",
+        HTTP_HOST="localhost:8000",
+        HTTP_ORIGIN="http://localhost:3000",
+        HTTP_X_CSRFTOKEN=csrf,
+    )
+    assert r2.status_code == 200
+
+
+@pytest.mark.django_db
+def test_nan_rsrq_rejected_by_serializer(test_user):
+    c = APIClient()
+    c.force_authenticate(test_user)
+    body = {
+        "readings": [
+            {
+                "timestamp": timezone.now().isoformat(),
+                "longitude": 78.40,
+                "latitude": 17.40,
+                "altitude": 10,
+                "rsrp": -90,
+                "rsrq": "NaN",
+            }
+        ]
+    }
+    r = c.post("/api/v1/measurements/", body, format="json")
+    assert r.status_code == 400
+
+
+@pytest.mark.django_db
+def test_drone_owner_live_without_pair_token(test_user):
+    c = APIClient()
+    c.post("/api/v1/auth/cookie/login/", {"username": "tester", "password": "TestPass123!"}, format="json")
+    csrf = c.cookies["altisignal_csrf"].value
+    r = c.post(
+        "/api/v1/predictions/drone/session/",
+        {"lat": 17.44, "lng": 78.35, "alt_m": 30},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf,
+    )
+    assert r.status_code == 201
+    sid = r.data["session_id"]
+    r_live = c.get(f"/api/v1/predictions/drone/{sid}/live/")
+    assert r_live.status_code == 200
+
+
+@pytest.mark.django_db
+def test_geodesic_airspace_buffer_east_west(test_user):
+    from django.db import connection
+    from apps.cells.management.commands.load_airspace_zones import geodesic_buffer_geom
+
+    geom = geodesic_buffer_geom(78.4675, 17.4531, 5000.0)
+    AirspaceZone.objects.create(
+        name="Begumpet 0-5km Red Zone [Derived]",
+        zone_type=AirspaceZone.ZONE_RED_NFZ,
+        geometry=geom,
+        max_altitude_m=0,
+        rule_citation="test",
+    )
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT ST_X(g::geometry), ST_Y(g::geometry) FROM ("
+            "SELECT ST_Project(ST_SetSRID(ST_MakePoint(%s,%s),4326)::geography, %s, radians(%s)) AS g) t",
+            [78.4675, 17.4531, 4900, 90],
+        )
+        x, y = cur.fetchone()
+    c = APIClient()
+    c.force_authenticate(test_user)
+    route = {"route": {"type": "LineString", "coordinates": [[x, y], [x + 0.0005, y + 0.0005]]}, "altitude_band": "30"}
+    r = c.post("/api/v1/predictions/mission-brief/", route, format="json")
+    assert r.status_code == 200
+    assert r.data["verdict"] == "NO_GO"
+    assert len(r.data["airspace_hits"]) >= 1
+
+
+@pytest.mark.django_db
+def test_duplicate_email_registration_rejected():
+    c = APIClient()
+    ok = {"username": "u_email_1", "email": "dup@example.com", "password": "Str0ng!Pass#99", "password2": "Str0ng!Pass#99"}
+    r1 = c.post("/api/v1/auth/register/", ok, format="json")
+    assert r1.status_code == 201
+    r2 = c.post("/api/v1/auth/register/", dict(ok, username="u_email_2", email="DUP@example.com"), format="json")
+    assert r2.status_code == 400
+
+
+@pytest.mark.django_db
+def test_flagging_measurement_clears_stale_cell_stat(admin_user, test_user):
+    h3_idx = latlng_to_cell(17.40, 78.40, 8)
+    m = Measurement.objects.create(
+        contributor=test_user,
+        timestamp=timezone.now(),
+        location=Point(78.40, 17.40, srid=4326),
+        altitude=10,
+        altitude_band="0",
+        rsrp=-90.0,
+        h3_index=h3_idx,
+    )
+    from apps.cells.tasks import _aggregate_cell
+    _aggregate_cell(h3_idx, "0", -110, Measurement, CellStat)
+    assert CellStat.objects.filter(h3_index=h3_idx, altitude_band="0").exists()
+
+    c = APIClient()
+    c.force_authenticate(admin_user)
+    r = c.patch(f"/api/v1/measurements/{m.id}/flag/", {"reason": "bad"}, format="json")
+    assert r.status_code == 200
+    assert not CellStat.objects.filter(h3_index=h3_idx, altitude_band="0").exists()

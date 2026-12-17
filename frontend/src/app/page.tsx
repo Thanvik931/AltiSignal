@@ -58,7 +58,7 @@ export default function HomePage() {
               <span className="font-headline text-lg font-bold tracking-tight">AltiSignal</span>
             </Link>
             <span className="hidden rounded border border-[#d9d5cc] bg-[#f6f5f1] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:border-darkBorder dark:bg-darkSurface dark:text-signalCyan sm:inline-block">
-              AVIONICS &amp; RF
+              ADVISORY BETA
             </span>
           </div>
 
@@ -266,8 +266,11 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-[#d9d5cc] bg-white px-4 py-6 text-center font-mono text-[11px] text-slate-500 dark:border-darkBorder dark:bg-darkSurface/60 dark:text-slate-400">
-        AltiSignal — Advisory pre-flight cellular coverage &amp; DigitalSky intelligence. Always
-        verify local NOTAMs and BVLOS regulations before flight.
+        AltiSignal (Advisory Beta) — Airspace zones are stored in AltiSignal&apos;s local database
+        and are NOT an official live DigitalSky feed.{" "}
+        <Link href="/privacy" className="underline hover:text-signalCyan">
+          Privacy Policy
+        </Link>
       </footer>
     </div>
   );

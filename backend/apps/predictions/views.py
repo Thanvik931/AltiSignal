@@ -8,6 +8,7 @@ import time
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from django.contrib.gis.geos import GEOSGeometry
@@ -195,7 +196,7 @@ class DroneControlView(APIView):
     """POST /api/v1/predictions/drone/<session_id>/control/ — Mobile controller sends stick vectors."""
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = []
+    throttle_classes = [ScopedRateThrottle]
     throttle_scope = "drone"
 
     def post(self, request, session_id: str):
@@ -216,9 +217,8 @@ class DroneControlView(APIView):
 
 class DroneLiveView(APIView):
     """GET /api/v1/predictions/drone/<session_id>/live/ — Live telemetry for Laptop & Mobile."""
-    authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = []
+    throttle_classes = [ScopedRateThrottle]
     throttle_scope = "drone"
 
     def get(self, request, session_id: str):
