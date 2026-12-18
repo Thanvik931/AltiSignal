@@ -42,7 +42,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gdal-bin libgdal-dev libgeos-dev libproj-dev binutils
       - name: Install backend dependencies
-        run: pip install -r backend/requirements.txt
+        run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - name: Check migrations & migrate
         run: cd backend && python manage.py makemigrations --check --dry-run && python manage.py migrate --no-input
       - name: Run pytest suite

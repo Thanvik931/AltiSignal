@@ -48,4 +48,7 @@ interface MeasurementDao {
 
     @Query("DELETE FROM measurements WHERE isUploaded = 1 AND id < :beforeId")
     suspend fun pruneOldUploaded(beforeId: Long)
+
+    @Query("DELETE FROM measurements")
+    suspend fun clearAll()
 }

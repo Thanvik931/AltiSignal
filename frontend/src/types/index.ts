@@ -146,6 +146,7 @@ export interface RegisterRequest {
   password2: string;
   organisation?: string;
   phone_number?: string;
+  privacy_accepted?: boolean;
 }
 
 export interface LiveMeasurementEvent {

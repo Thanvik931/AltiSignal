@@ -77,6 +77,7 @@ export default function RegisterPage() {
         password2,
         organisation: organisation.trim() || undefined,
         phone_number: phoneNumber.trim() || undefined,
+        privacy_accepted: dpdpConsent,
       });
       await login(trimmedUsername, password);
       router.push("/map");

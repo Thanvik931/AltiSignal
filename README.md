@@ -89,7 +89,7 @@ flowchart LR
    ```bash
    docker compose exec backend python manage.py migrate
    docker compose exec backend python manage.py seed_data --count 500
-   docker compose exec backend python manage.py import_real_dataset --limit 3000
+   docker compose exec backend python manage.py generate_synthetic_dataset --limit 3000
    docker compose exec backend python manage.py train_model
    ```
 

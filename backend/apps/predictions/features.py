@@ -1,20 +1,13 @@
 """
 Feature engineering for H3 cell link-loss prediction.
 """
-from functools import lru_cache
 import logging
 
 import h3
 import pandas as pd
-from django.conf import settings
 
 from apps.cells.h3_utils import cell_to_latlng
 from apps.cells.models import CellStat
-
-try:
-    import osmnx as ox
-except ImportError:
-    ox = None
 
 logger = logging.getLogger(__name__)
 
@@ -26,60 +19,12 @@ ALTITUDE_BAND_MAP = {
     "120": 120,
 }
 
-DEFAULT_BUILDING_HEIGHT_M = 15.0
-DEFAULT_TOWER_DISTANCE_M = 500.0
-
 FEATURE_COLUMNS = [
     "altitude_meters",
-    "h3_resolution",
     "lat",
     "lon",
-    "building_height_estimate",
-    "distance_to_nearest_tower",
     "neighbor_mean_rsrp",
 ]
-
-
-@lru_cache(maxsize=512)
-def _estimate_building_height_cached(lat_rounded: float, lon_rounded: float) -> float:
-    """Query OSMnx for nearby building heights, falling back to 15.0m."""
-    if ox is None:
-        return DEFAULT_BUILDING_HEIGHT_M
-
-    try:
-        gdf = ox.features_from_point(
-            (lat_rounded, lon_rounded),
-            tags={"building": True},
-            dist=150,
-        )
-        if gdf is None or gdf.empty:
-            return DEFAULT_BUILDING_HEIGHT_M
-
-        heights = []
-        if "height" in gdf.columns:
-            for val in gdf["height"].dropna():
-                try:
-                    heights.append(float(str(val).replace("m", "").strip()))
-                except ValueError:
-                    continue
-
-        if not heights and "building:levels" in gdf.columns:
-            for val in gdf["building:levels"].dropna():
-                try:
-                    heights.append(float(val) * 3.0)
-                except ValueError:
-                    continue
-
-        if heights:
-            return float(sum(heights) / len(heights))
-    except Exception as exc:
-        logger.debug("OSMnx building height lookup failed at (%s, %s): %s", lat_rounded, lon_rounded, exc)
-
-    return DEFAULT_BUILDING_HEIGHT_M
-
-
-def _get_building_height_estimate(lat: float, lon: float) -> float:
-    return _estimate_building_height_cached(round(float(lat), 3), round(float(lon), 3))
 
 
 def _get_neighbor_mean_rsrp(h3_index: str, altitude_band: str) -> float:
@@ -136,15 +81,10 @@ def extract_cell_features(
         except (TypeError, ValueError):
             altitude_meters = 0
 
-    h3_resolution = int(getattr(settings, "H3_RESOLUTION", 8))
-
     return {
         "altitude_meters": int(altitude_meters),
-        "h3_resolution": h3_resolution,
         "lat": float(lat),
         "lon": float(lon),
-        "building_height_estimate": _get_building_height_estimate(lat, lon),
-        "distance_to_nearest_tower": DEFAULT_TOWER_DISTANCE_M,
         "neighbor_mean_rsrp": _get_neighbor_mean_rsrp(h3_index, band_str),
     }
 

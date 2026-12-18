@@ -49,6 +49,8 @@ class RecordingService : Service() {
     private lateinit var telephonyCollector: TelephonyCollector
     private lateinit var locationCollector: LocationCollector
     private lateinit var barometerCollector: BarometerCollector
+    @Volatile
+    private var groundGpsAltitudeM: Double? = null
 
     private var currentSessionId: String = ""
     private var selectedAltitudeBand: String = AltitudeClassifier.BAND_GROUND
@@ -75,6 +77,10 @@ class RecordingService : Service() {
                 startRecording(sessionId)
             }
             ACTION_STOP -> stopRecording()
+            ACTION_CALIBRATE_GROUND -> {
+                barometerCollector.calibrateGroundReference()
+                groundGpsAltitudeM = locationCollector.currentFix.value?.altitude
+            }
         }
         return START_NOT_STICKY
     }
@@ -84,7 +90,7 @@ class RecordingService : Service() {
         _isRecording.value = true
         _activeSessionId.value = sessionId
         barometerCollector.calibrateGroundReference()
-        var groundGpsAltitudeM: Double? = locationCollector.currentFix.value?.altitude
+        groundGpsAltitudeM = locationCollector.currentFix.value?.altitude
 
         startForeground(NOTIFICATION_ID, buildNotification("Recording at 1 Hz…"))
 
@@ -210,6 +216,7 @@ class RecordingService : Service() {
 
         const val ACTION_START = "ACTION_START"
         const val ACTION_STOP = "ACTION_STOP"
+        const val ACTION_CALIBRATE_GROUND = "ACTION_CALIBRATE_GROUND"
         const val EXTRA_ALTITUDE_BAND = "EXTRA_ALTITUDE_BAND"
         const val EXTRA_SESSION_ID = "EXTRA_SESSION_ID"
 
@@ -238,6 +245,13 @@ class RecordingService : Service() {
         fun stop(context: Context) {
             val intent = Intent(context, RecordingService::class.java).apply {
                 action = ACTION_STOP
+            }
+            context.startService(intent)
+        }
+
+        fun calibrateGround(context: Context) {
+            val intent = Intent(context, RecordingService::class.java).apply {
+                action = ACTION_CALIBRATE_GROUND
             }
             context.startService(intent)
         }

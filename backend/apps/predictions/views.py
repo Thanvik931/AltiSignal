@@ -120,26 +120,25 @@ class RagCopilotView(APIView):
         if altitude_band not in {"0", "30", "60", "90", "120"}:
             altitude_band = "60"
 
-        verdict = request.data.get("verdict")
-        if verdict is not None and not isinstance(verdict, str):
-            return Response({"detail": "verdict must be a string."}, status=status.HTTP_400_BAD_REQUEST)
-
-        overall_risk = request.data.get("overall_risk")
-        if overall_risk is not None:
-            if isinstance(overall_risk, bool):
-                return Response({"detail": "overall_risk must be a number."}, status=status.HTTP_400_BAD_REQUEST)
-            try:
-                overall_risk = float(overall_risk)
-            except (TypeError, ValueError):
-                return Response({"detail": "overall_risk must be a number."}, status=status.HTTP_400_BAD_REQUEST)
-            if not math.isfinite(overall_risk):
-                return Response({"detail": "overall_risk must be finite."}, status=status.HTTP_400_BAD_REQUEST)
-
-        airspace_hits = request.data.get("airspace_hits")
-        if airspace_hits is None:
-            airspace_hits = []
-        elif not isinstance(airspace_hits, list) or not all(isinstance(h, dict) for h in airspace_hits):
-            return Response({"detail": "airspace_hits must be a list of objects."}, status=status.HTTP_400_BAD_REQUEST)
+        # Server-authoritative mission context: ignore client-supplied verdict/risk/hits
+        # and recompute from PostGIS + RF model when a route is provided.
+        verdict = None
+        overall_risk = None
+        airspace_hits = []
+        raw_route = request.data.get("route")
+        if raw_route is not None:
+            route_ser = RouteRiskRequestSerializer(
+                data={"route": raw_route, "altitude_band": altitude_band}
+            )
+            if not route_ser.is_valid():
+                return Response(route_ser.errors, status=status.HTTP_400_BAD_REQUEST)
+            brief = compute_mission_brief(
+                route_ser.validated_data["route"],
+                route_ser.validated_data["altitude_band"],
+            )
+            verdict = brief["verdict"]
+            overall_risk = brief["rf_risk"]["overall_risk"]
+            airspace_hits = brief["airspace_hits"]
 
         result = answer_flight_question(
             question=question,

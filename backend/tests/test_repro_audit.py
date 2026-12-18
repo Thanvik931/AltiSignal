@@ -9,7 +9,8 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.cells.models import CellStat
+from apps.cells.h3_utils import latlng_to_cell
+from apps.cells.models import AirspaceZone, CellStat
 from apps.measurements.models import Measurement
 
 
@@ -42,10 +43,10 @@ def test_P3_rag_bad_types(auth_client):
     c = APIClient(raise_request_exception=False)
     c.force_authenticate(user=auth_client.handler._force_user)
     for body in (
-        {"question": "hi", "verdict": 5},
-        {"question": "hi", "verdict": "GO", "overall_risk": "abc"},
-        {"question": "hi", "airspace_hits": "oops"},
-        {"question": "hi", "airspace_hits": {"a": 1}},
+        {"question": 5},
+        {"question": ""},
+        {"question": "hi", "route": "oops"},
+        [],
     ):
         assert c.post("/api/v1/predictions/rag-ask/", body, format="json").status_code == 400
 
@@ -81,11 +82,14 @@ def test_P5_stale_access_cookie_allows_login(test_user):
 
 @pytest.mark.django_db
 def test_P6_no_go_verdict_at_high_risk():
+    import h3
     from apps.cells.h3_utils import latlng_to_cell
     from apps.predictions import services
 
     pts = [(78.48, 17.37), (78.49, 17.38)]
-    cells = {latlng_to_cell(la, lo, 8) for lo, la in services._interpolate_points(*pts, n_points=10)}
+    c1 = latlng_to_cell(pts[0][1], pts[0][0], 8)
+    c2 = latlng_to_cell(pts[1][1], pts[1][0], 8)
+    cells = set(h3.grid_path_cells(c1, c2))
     for h in cells:
         CellStat.objects.create(
             h3_index=h,

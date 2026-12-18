@@ -7,8 +7,6 @@ from django.urls import path, include
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from apps.cells.views import GapView
-from apps.predictions.views import RouteRiskView
 
 
 class HealthCheckView(APIView):
@@ -29,13 +27,11 @@ urlpatterns = [
     # Measurements
     path("measurements/", include("apps.measurements.urls")),
 
-    # Cell statistics & Gap analysis (supports /cells/, /cells/gap/, and direct /gap/)
+    # Cell statistics & Gap analysis (/cells/, /cells/gap/)
     path("cells/", include("apps.cells.urls")),
-    path("gap/", GapView.as_view(), name="gap-direct"),
 
-    # Predictions (supports /predictions/route-risk/ and direct /route-risk/)
+    # Predictions (/predictions/route-risk/, /predictions/mission-brief/, etc.)
     path("predictions/", include("apps.predictions.urls")),
-    path("route-risk/", RouteRiskView.as_view(), name="route-risk-direct"),
 
     # Contributors & Profiles
     path("contributors/", include("apps.accounts.contributor_urls")),

@@ -43,6 +43,9 @@ firebase-adminsdk*.json
 *.keystore
 *.jks
 google-services.json
+
+# Trained ML model artifacts (train at release/deploy time)
+backend/ml_models/*.json
 GoogleService-Info.plist
 local.properties
 .gradle/

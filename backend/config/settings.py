@@ -3,6 +3,7 @@ Django settings for AltiSignal backend.
 """
 from pathlib import Path
 from datetime import timedelta
+from django.core.exceptions import ImproperlyConfigured
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -12,6 +13,12 @@ environ.Env.read_env(BASE_DIR / ".env")
 
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
+if not DEBUG and (
+    SECRET_KEY.startswith("django-insecure-")
+    or SECRET_KEY.startswith("replace-with-")
+    or len(SECRET_KEY) < 24
+):
+    raise ImproperlyConfigured("Production requires a strong SECRET_KEY when DEBUG=False.")
 ALLOWED_HOSTS = ["*"] if DEBUG else env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
 INSTALLED_APPS = [
@@ -27,9 +34,6 @@ INSTALLED_APPS = [
     "rest_framework_gis",
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
-    "django_filters",
-    "django_celery_beat",
-    "django_celery_results",
     "drf_spectacular",
     # Local apps
     "apps.accounts",
@@ -97,10 +101,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
-    "DEFAULT_FILTER_BACKENDS": [
-        "django_filters.rest_framework.DjangoFilterBackend",
-        "rest_framework.filters.OrderingFilter",
-    ],
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=1),
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
@@ -147,19 +148,24 @@ CSRF_TRUSTED_ORIGINS = env.list(
     ],
 )
 
-# Celery
+# Celery & Shared Redis Cache (for multi-worker DRF throttling & caching)
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://redis:6379/0")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://redis:6379/0")
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "Asia/Kolkata"
-CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("REDIS_CACHE_URL", default=CELERY_BROKER_URL),
+    }
+}
 
 # Static files
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATIC_ROOT.mkdir(parents=True, exist_ok=True)
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",

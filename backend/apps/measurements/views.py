@@ -9,7 +9,6 @@ from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
-from rest_framework_simplejwt.tokens import AccessToken
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from django.contrib.gis.geos import Polygon
 
@@ -170,7 +169,7 @@ class MeasurementListView(APIView):
                 if len(parts) != 4:
                     raise ValueError("bbox must contain exactly 4 values")
                 bbox = Polygon.from_bbox(parts)
-                qs = qs.filter(location__within=bbox)
+                qs = qs.filter(location__intersects=bbox)
             except Exception:
                 return Response(
                     {"error": "bbox must be lon_min,lat_min,lon_max,lat_max"},

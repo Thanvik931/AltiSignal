@@ -13,9 +13,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from drf_spectacular.utils import extend_schema
 
-from .authentication import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
+from .authentication import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, _enforce_csrf
 from .serializers import RegisterSerializer, ContributorProfileSerializer
-from apps.measurements.models import Measurement
 
 
 def _set_auth_cookies(response: Response, access: str, refresh: str) -> None:
@@ -86,37 +85,20 @@ class ProfileView(APIView):
         return Response(serializer.data)
 
 
-class ContributorStatsView(APIView):
-    """
-    GET /api/v1/contributors/me/stats/
-    User story 5: contributor sees their total measurements and areas needing data.
-    """
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        from django.db.models import Count
-        user = request.user
-        by_band = (
-            Measurement.objects
-            .filter(contributor=user, is_flagged=False)
-            .values("altitude_band")
-            .annotate(count=Count("id"))
-            .order_by("altitude_band")
-        )
-        return Response({
-            "total_measurements": user.total_measurements,
-            "by_altitude_band": list(by_band),
-            "reputation_weight": user.reputation_weight,
-        })
-
-
 class CookieLoginView(APIView):
-    """POST /api/v1/auth/cookie/login/ — sets HttpOnly JWT cookies."""
+    """GET primes CSRF cookie; POST /api/v1/auth/cookie/login/ sets HttpOnly JWT cookies."""
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = "login"
 
+    def get(self, request):
+        get_token(request)
+        return Response({"csrf": "ok"}, status=status.HTTP_200_OK)
+
     def post(self, request):
+        csrf_cookie = getattr(settings, "CSRF_COOKIE_NAME", "altisignal_csrf")
+        if csrf_cookie in request.COOKIES:
+            _enforce_csrf(request)
         if not isinstance(request.data, dict):
             return Response({"detail": "Invalid request payload"}, status=status.HTTP_400_BAD_REQUEST)
         raw_username = request.data.get("username")
@@ -142,6 +124,7 @@ class CookieRefreshView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        _enforce_csrf(request)
         raw_refresh = request.COOKIES.get(REFRESH_COOKIE_NAME)
         if not raw_refresh:
             return Response({"detail": "Session expired"}, status=status.HTTP_401_UNAUTHORIZED)
@@ -170,6 +153,7 @@ class CookieLogoutView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        _enforce_csrf(request)
         raw_refresh = request.COOKIES.get(REFRESH_COOKIE_NAME)
         if raw_refresh:
             try:

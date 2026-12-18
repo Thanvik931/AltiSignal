@@ -29,6 +29,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 MIN_TRAINING_SAMPLES = 50
+_MODEL_CACHE: dict[str, object] = {"version": None, "path": None, "booster": None}
 
 
 def _safe_roc_auc(y_true, y_score) -> float:
@@ -221,9 +222,20 @@ def load_active_model() -> tuple[xgb.Booster | None, str]:
         )
         return None, "baseline_v1"
 
+    resolved_str = str(resolved_path)
+    if (
+        _MODEL_CACHE["booster"] is not None
+        and _MODEL_CACHE["version"] == model_run.version
+        and _MODEL_CACHE["path"] == resolved_str
+    ):
+        return _MODEL_CACHE["booster"], model_run.version
+
     try:
         booster = xgb.Booster()
-        booster.load_model(str(resolved_path))
+        booster.load_model(resolved_str)
+        _MODEL_CACHE["version"] = model_run.version
+        _MODEL_CACHE["path"] = resolved_str
+        _MODEL_CACHE["booster"] = booster
         return booster, model_run.version
     except Exception as exc:
         logger.exception("Failed to load XGBoost model from '%s': %s", resolved_path, exc)

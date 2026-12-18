@@ -8,7 +8,6 @@ from django.db import models
 class ContributorRole(models.TextChoices):
     CONTRIBUTOR = "contributor", "Contributor"
     ADMIN = "admin", "Admin"
-    RESEARCHER = "researcher", "Researcher"
 
 
 class Contributor(AbstractUser):
@@ -31,6 +30,8 @@ class Contributor(AbstractUser):
     phone_number = models.CharField(max_length=20, blank=True)
     total_measurements = models.PositiveIntegerField(default=0)
     is_flagged = models.BooleanField(default=False)
+    privacy_accepted = models.BooleanField(default=False)
+    privacy_accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

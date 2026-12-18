@@ -29,8 +29,19 @@ export class ApiError extends Error {
 }
 
 export function getBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-  return configured.replace(/\/+$/, "");
+  const configured = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (
+      configured === "http://localhost:8000" &&
+      host &&
+      host !== "localhost" &&
+      host !== "127.0.0.1"
+    ) {
+      return `${window.location.protocol}//${host}:8000`;
+    }
+  }
+  return configured;
 }
 
 export function hasAuthFlagCookie(): boolean {
@@ -63,10 +74,15 @@ async function attemptCookieRefresh(): Promise<boolean> {
 
   pendingRefresh = (async () => {
     try {
+      const csrf = getCsrfToken();
+      const headers: Record<string, string> = { Accept: "application/json" };
+      if (csrf) {
+        headers["X-CSRFToken"] = csrf;
+      }
       const res = await fetch(`${getBaseUrl()}/api/v1/auth/cookie/refresh/`, {
         method: "POST",
         credentials: "include",
-        headers: { Accept: "application/json" },
+        headers,
       });
       if (!res.ok) {
         clearAuthFlagCookie();
@@ -281,6 +297,7 @@ export async function submitMissionBrief(
 export async function askFlightCopilot(payload: {
   question: string;
   altitude_band: AltitudeBand;
+  route?: GeoJSONLineString;
   verdict?: string;
   overall_risk?: number;
   airspace_hits?: MissionBriefResponse["airspace_hits"];

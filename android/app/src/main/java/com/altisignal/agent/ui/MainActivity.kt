@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.altisignal.agent.AltiSignalApp
@@ -43,14 +44,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = AltiColorScheme) {
                 val sessionManager = app.sessionManager
-                var isLoggedIn by mutableStateOf(sessionManager.isLoggedIn)
+                var isLoggedIn by remember { mutableStateOf(sessionManager.isLoggedIn) }
 
                 if (isLoggedIn) {
                     DashboardScreen(
                         onLogout = {
                             sessionManager.clear()
                             isLoggedIn = false
-                        }
+                        },
+                        canRecord = hasPermissions
                     )
                 } else {
                     LoginScreen(
@@ -69,8 +71,7 @@ class MainActivity : ComponentActivity() {
     private fun checkAndRequestPermissions() {
         val required = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-            Manifest.permission.READ_PHONE_STATE
+            Manifest.permission.ACCESS_COARSE_LOCATION
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             required.add(Manifest.permission.POST_NOTIFICATIONS)

@@ -4,6 +4,7 @@ Uses the active trained XGBoost model when available, falling back to CellStat b
 """
 import logging
 
+import h3
 import pandas as pd
 from django.conf import settings
 
@@ -52,8 +53,10 @@ def _score_segment_baseline(h3_indices: list[str], altitude_band: str) -> tuple[
 
     if cell_stats.exists():
         fractions = [c.fraction_below_threshold for c in cell_stats if c.fraction_below_threshold is not None]
+        if not fractions:
+            return 0.0, None, 0.0, "UNKNOWN"
         mean_rsrps = [c.mean_rsrp for c in cell_stats if c.mean_rsrp is not None]
-        prob = float(sum(fractions) / len(fractions)) if fractions else 0.0
+        prob = float(sum(fractions) / len(fractions))
         mean_rsrp = float(sum(mean_rsrps) / len(mean_rsrps)) if mean_rsrps else None
         data_coverage = len(cell_stats) / max(len(h3_indices), 1)
         risk_level = _risk_level(prob)
@@ -116,12 +119,17 @@ def compute_route_risk(route_geojson: dict, altitude_band: str) -> dict:
         start = coords[i]
         end = coords[i + 1]
 
-        # Sample H3 cells along this segment
-        interp_pts = _interpolate_points(start, end, n_points=10)
-        h3_indices = list({
-            latlng_to_cell(lat, lon, resolution)
-            for lon, lat in interp_pts
-        })
+        # Sample contiguous H3 cells along this segment via grid_path_cells
+        start_cell = latlng_to_cell(start[1], start[0], resolution)
+        end_cell = latlng_to_cell(end[1], end[0], resolution)
+        try:
+            h3_indices = list(dict.fromkeys(h3.grid_path_cells(start_cell, end_cell)))
+        except Exception:
+            interp_pts = _interpolate_points(start, end, n_points=10)
+            h3_indices = list({
+                latlng_to_cell(lat, lon, resolution)
+                for lon, lat in interp_pts
+            })
 
         if use_model:
             try:
@@ -240,16 +248,17 @@ def compute_mission_brief(route_geojson: dict, altitude_band: str) -> dict:
             "rule_citation": z.rule_citation,
         })
 
-    # Safe-Altitude Optimizer: find lowest-risk band within airspace limit
+    # Safe-Altitude Optimizer: find lowest-risk band within airspace limit, preferring sufficient data
     recommended_band = altitude_band
     if not has_red:
-        best_score = float("inf")
+        best_score = (2, float("inf"))
         for candidate in ("30", "60", "90", "120", "0"):
             if int(candidate) > min_permitted_alt:
                 continue
             cand_rf = rf_result if candidate == altitude_band else compute_route_risk(route_geojson, candidate)
-            if cand_rf["overall_risk"] < best_score:
-                best_score = cand_rf["overall_risk"]
+            score = (0 if cand_rf.get("has_sufficient_data") else 1, cand_rf["overall_risk"])
+            if score < best_score:
+                best_score = score
                 recommended_band = candidate
 
     overall_rf = rf_result["overall_risk"]

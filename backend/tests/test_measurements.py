@@ -144,11 +144,6 @@ class TestCellsAndGapViews:
         assert len(data) >= 1
         assert data[0]["delta_rsrp"] == 40.0  # -75 - (-115) = 40 dBm drop
 
-        # Direct PRD path GET /api/v1/gap/
-        res_gap_direct = auth_client.get("/api/v1/gap/?altitude=90")
-        assert res_gap_direct.status_code == 200
-        assert len(res_gap_direct.data) >= 1
-
 
 @pytest.mark.django_db
 class TestRouteRisk:
@@ -173,11 +168,6 @@ class TestRouteRisk:
         assert "overall_risk" in data
         assert "advisory" in data
         assert len(data["segments"]) == 2  # 3 coords = 2 segments
-
-        # Direct PRD path POST /api/v1/route-risk/
-        res_direct = auth_client.post("/api/v1/route-risk/", payload, format="json")
-        assert res_direct.status_code == 200
-        assert len(res_direct.data["segments"]) == 2
 
     def test_invalid_geometry_rejected(self, auth_client):
         payload = {

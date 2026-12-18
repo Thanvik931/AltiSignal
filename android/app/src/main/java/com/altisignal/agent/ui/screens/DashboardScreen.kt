@@ -1,9 +1,7 @@
 package com.altisignal.agent.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,9 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +39,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -52,9 +50,7 @@ import com.altisignal.agent.collector.AltitudeClassifier
 import com.altisignal.agent.data.model.BatchUploadRequest
 import com.altisignal.agent.data.model.toUploadDto
 import com.altisignal.agent.service.RecordingService
-import com.altisignal.agent.ui.theme.DarkBorder
 import com.altisignal.agent.ui.theme.DarkSurface
-import com.altisignal.agent.ui.theme.DarkSurfaceVariant
 import com.altisignal.agent.ui.theme.SignalCyan
 import com.altisignal.agent.ui.theme.SignalGreen
 import com.altisignal.agent.ui.theme.SignalRed
@@ -66,35 +62,40 @@ import java.util.UUID
 /**
  * Live telemetry dashboard and recording controls.
  *
- * Shows real-time RSRP/RSRQ/SINR/band readings, altitude band
- * selection chips, session summary, and a manual sync button.
+ * [canRecord] is wired to MainActivity.hasPermissions so recording cannot
+ * start before location permission is granted.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    canRecord: Boolean = true
 ) {
-fun DashboardScreen(onLogout: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as AltiSignalApp
     val sessionManager = app.sessionManager
-    val dao = app.database.measurementDao()
-    val api = app.apiClient
-    val api = app.networkClient.createApi()
+    val dao = remember { app.database.measurementDao() }
+    val api = remember { app.networkClient.createApi() }
 
     val isRecording by RecordingService.isRecording.collectAsState()
     val activeSessionId by RecordingService.activeSessionId.collectAsState()
     val latestMeasurement by RecordingService.latestMeasurement.collectAsState()
 
-    val pendingCount by dao.getPendingCount().collectAsState(initial = 0)
-    val totalCount by dao.getTotalCount().collectAsState(initial = 0)
+    val pendingCount by remember { dao.getPendingCount() }.collectAsState(initial = 0)
 
-    val sessionStats by (activeSessionId?.let { dao.getSessionStats(it) }
-        ?: dao.getSessionStats("")).collectAsState(initial = null)
+    // Keep showing the last session's summary after recording stops.
+    var lastSessionId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeSessionId) {
+        activeSessionId?.let { lastSessionId = it }
+    }
+    val statsSessionId = activeSessionId ?: lastSessionId ?: ""
+    val sessionStats by remember(statsSessionId) { dao.getSessionStats(statsSessionId) }
+        .collectAsState(initial = null)
 
     var selectedAltitudeBand by remember { mutableStateOf(AltitudeClassifier.BAND_60) }
     var isSyncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
+    var calibratedMessage by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
 
@@ -105,7 +106,6 @@ fun DashboardScreen(onLogout: () -> Unit) {
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        // Contributor header (FR-5)
         // ---- Contributor header ----
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -127,10 +127,12 @@ fun DashboardScreen(onLogout: () -> Unit) {
             }
             OutlinedButton(
                 onClick = {
-                    sessionManager.clear()
-                    onLogout()
+                    RecordingService.stop(context)
+                    scope.launch {
+                        dao.clearAll()
+                        onLogout()
+                    }
                 },
-                onClick = onLogout,
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text("Logout", fontSize = 12.sp, color = Color.Gray)
@@ -139,7 +141,6 @@ fun DashboardScreen(onLogout: () -> Unit) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Live RF Signal Card (FR-1)
         // ---- Live RF signal card ----
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -151,7 +152,6 @@ fun DashboardScreen(onLogout: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("LIVE RF TELEMETRY (1 Hz)", color = SignalCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text(
                         "LIVE RF TELEMETRY (1 Hz)",
                         color = SignalCyan,
@@ -165,8 +165,9 @@ fun DashboardScreen(onLogout: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                val rsrpVal = latestMeasurement?.rsrp ?: -95.0
+                val rsrpVal = latestMeasurement?.rsrp
                 val rsrpColor = when {
+                    rsrpVal == null -> Color.Gray
                     rsrpVal > -85 -> SignalGreen
                     rsrpVal > -105 -> SignalYellow
                     else -> SignalRed
@@ -174,7 +175,7 @@ fun DashboardScreen(onLogout: () -> Unit) {
 
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = "${rsrpVal.toInt()}",
+                        text = rsrpVal?.toInt()?.toString() ?: "--",
                         color = rsrpColor,
                         fontSize = 44.sp,
                         fontWeight = FontWeight.Bold,
@@ -190,11 +191,6 @@ fun DashboardScreen(onLogout: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TelemetryItem("RSRQ", "${latestMeasurement?.rsrq?.toInt() ?: "-10"} dB")
-                    TelemetryItem("SINR", "${latestMeasurement?.sinr?.toInt() ?: "5"} dB")
-                    TelemetryItem("BAND", latestMeasurement?.band ?: "B40")
-                    TelemetryItem("NET", latestMeasurement?.networkType ?: "LTE")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -207,10 +203,6 @@ fun DashboardScreen(onLogout: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TelemetryItem("CELL ID", latestMeasurement?.cellId ?: "412588")
-                    TelemetryItem("PCI", latestMeasurement?.pci?.toString() ?: "120")
-                    TelemetryItem("OPERATOR", latestMeasurement?.operator ?: "Airtel")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -224,21 +216,34 @@ fun DashboardScreen(onLogout: () -> Unit) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Altitude & Altitude Band Tagging (FR-2)
-        // ---- Altitude band selection ----
+        // ---- Altitude & ground calibration ----
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DarkSurface),
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("ALTITUDE BAND SELECTION (FR-2)", color = SignalCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text(
-                    "ALTITUDE BAND",
-                    color = SignalCyan,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "ALTITUDE & GROUND REF",
+                        color = SignalCyan,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            RecordingService.calibrateGround(context)
+                            calibratedMessage = "Ground 0 m reference calibrated."
+                        },
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Calibrate Ground (0 m)", fontSize = 11.sp, color = SignalCyan)
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
@@ -261,30 +266,31 @@ fun DashboardScreen(onLogout: () -> Unit) {
                 Spacer(modifier = Modifier.height(8.dp))
                 val altMeters = latestMeasurement?.altitude ?: 0.0
                 Text(
-                    text = "Current Altitude: ${String.format("%.1f", altMeters)} m (Tagged Band: ${selectedAltitudeBand}m)",
                     text = String.format(
                         Locale.US,
-                        "Current Altitude: %.1f m (Band: %sm)",
+                        "Current Altitude: %.1f m AGL (Selected: %sm)",
                         altMeters,
                         selectedAltitudeBand
                     ),
                     color = Color.LightGray,
                     fontSize = 13.sp
                 )
+                Text(
+                    text = calibratedMessage ?: "Final band is derived on the server from measured AGL altitude.",
+                    color = if (calibratedMessage != null) SignalGreen else Color.Gray,
+                    fontSize = 11.sp
+                )
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Recording Control Button
         // ---- Recording toggle ----
         Button(
             onClick = {
                 if (isRecording) {
                     RecordingService.stop(context)
                 } else {
-                    val newSessionId = UUID.randomUUID().toString()
-                    RecordingService.start(context, selectedAltitudeBand, newSessionId)
                     RecordingService.start(
                         context,
                         selectedAltitudeBand,
@@ -292,6 +298,7 @@ fun DashboardScreen(onLogout: () -> Unit) {
                     )
                 }
             },
+            enabled = canRecord || isRecording,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -301,23 +308,29 @@ fun DashboardScreen(onLogout: () -> Unit) {
             )
         ) {
             Icon(
-                imageVector = if (isRecording) Icons.Default.Stop else Icons.Default.PlayArrow,
+                imageVector = if (isRecording) Icons.Default.Close else Icons.Default.PlayArrow,
                 contentDescription = null,
                 tint = Color.Black
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (isRecording) "STOP RECORDING SESSION" else "START 1 Hz RECORDING SESSION",
                 text = if (isRecording) "STOP RECORDING" else "START 1 Hz RECORDING",
                 color = Color.Black,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
             )
         }
+        if (!canRecord && !isRecording) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                "Grant location permission to start recording.",
+                color = SignalYellow,
+                fontSize = 12.sp
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Session Summary & Buffer Status (FR-3, FR-4)
         // ---- Session summary & sync ----
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -330,7 +343,6 @@ fun DashboardScreen(onLogout: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("SESSION SUMMARY (FR-4)", color = SignalCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text(
                         "SESSION SUMMARY",
                         color = SignalCyan,
@@ -343,30 +355,21 @@ fun DashboardScreen(onLogout: () -> Unit) {
                             syncMessage = null
                             scope.launch {
                                 try {
-                                    val unuploaded = dao.getUnuploadedBatch(100)
-                                    if (unuploaded.isNotEmpty()) {
-                                        val dtoList = unuploaded.map { it.toUploadDto() }
                                     val batch = dao.getUnuploadedBatch(100)
                                     if (batch.isNotEmpty()) {
                                         val dtoList = batch.map { it.toUploadDto() }
                                         val res = api.uploadBatch(BatchUploadRequest(dtoList))
                                         if (res.isSuccessful) {
-                                            dao.markUploaded(unuploaded.map { it.id })
-                                            syncMessage = "Uploaded ${unuploaded.size} readings!"
                                             dao.markUploaded(batch.map { it.id })
                                             syncMessage = "Uploaded ${batch.size} readings"
                                         } else {
-                                            syncMessage = "Upload failed: HTTP ${res.code()}"
                                             syncMessage = "Upload failed (HTTP ${res.code()})"
                                         }
                                     } else {
-                                        syncMessage = "No pending readings to sync."
                                         syncMessage = "Nothing to sync"
                                     }
                                 } catch (e: Exception) {
-                                    syncMessage = "Sync error: ${e.localizedMessage}"
-                                } catch (_: Exception) {
-                                    syncMessage = "Sync failed — check connection"
+                                    syncMessage = "Sync failed - check connection"
                                 } finally {
                                     isSyncing = false
                                 }
@@ -374,21 +377,18 @@ fun DashboardScreen(onLogout: () -> Unit) {
                         },
                         enabled = !isSyncing
                     ) {
-                        Icon(Icons.Default.CloudUpload, contentDescription = "Sync", tint = SignalCyan)
+                        Icon(Icons.Default.Refresh, contentDescription = "Sync", tint = SignalCyan)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    StatBox("Recorded (Session)", "${sessionStats?.totalRecorded ?: 0}")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceAround
                 ) {
                     StatBox("Recorded", "${sessionStats?.totalRecorded ?: 0}")
                     StatBox("Uploaded", "${sessionStats?.uploadedCount ?: 0}", color = SignalGreen)
-                    StatBox("Pending Buffer", "$pendingCount", color = if (pendingCount > 0) SignalYellow else Color.Gray)
                     StatBox(
                         "Pending",
                         "$pendingCount",
@@ -396,9 +396,9 @@ fun DashboardScreen(onLogout: () -> Unit) {
                     )
                 }
 
-                if (syncMessage != null) {
+                syncMessage?.let { message ->
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(syncMessage!!, color = SignalCyan, fontSize = 12.sp)
+                    Text(message, color = SignalCyan, fontSize = 12.sp)
                 }
             }
         }
@@ -406,11 +406,9 @@ fun DashboardScreen(onLogout: () -> Unit) {
 }
 
 @Composable
-fun TelemetryItem(label: String, value: String) {
 private fun TelemetryItem(label: String, value: String) {
     Column {
         Text(label, color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-        Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
         Text(
             value,
             color = Color.White,
@@ -422,10 +420,8 @@ private fun TelemetryItem(label: String, value: String) {
 }
 
 @Composable
-fun StatBox(label: String, value: String, color: Color = Color.White) {
 private fun StatBox(label: String, value: String, color: Color = Color.White) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = color, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
         Text(
             value,
             color = color,
