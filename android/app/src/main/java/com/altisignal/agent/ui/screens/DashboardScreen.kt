@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.altisignal.agent.AltiSignalApp
 import com.altisignal.agent.collector.AltitudeClassifier
 import com.altisignal.agent.data.model.BatchUploadRequest
+import com.altisignal.agent.data.model.ConsentRequest
 import com.altisignal.agent.data.model.toUploadDto
 import com.altisignal.agent.service.RecordingService
 import com.altisignal.agent.ui.theme.DarkSurface
@@ -98,6 +99,19 @@ fun DashboardScreen(
     var isSyncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
     var calibratedMessage by remember { mutableStateOf<String?>(null) }
+    var needsConsent by remember { mutableStateOf(false) }
+    var isAcceptingConsent by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        try {
+            val res = api.getProfile()
+            if (res.isSuccessful && res.body()?.privacyAccepted == false) {
+                needsConsent = true
+            }
+        } catch (_: Exception) {
+            // Keep working offline; 403 on upload will also prompt consent.
+        }
+    }
 
     val scope = rememberCoroutineScope()
 
@@ -139,6 +153,60 @@ fun DashboardScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+
+        if (needsConsent) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = DarkSurface),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "PRIVACY CONSENT REQUIRED",
+                        color = SignalYellow,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "Accept AltiSignal's DPDP Privacy Policy to upload GPS & RF telemetry.",
+                        color = Color.LightGray,
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            isAcceptingConsent = true
+                            scope.launch {
+                                try {
+                                    val res = api.acceptConsent(ConsentRequest())
+                                    if (res.isSuccessful) {
+                                        needsConsent = false
+                                        syncMessage = "Privacy consent recorded. Tap Sync to upload."
+                                    } else {
+                                        syncMessage = "Consent failed (HTTP ${res.code()})"
+                                    }
+                                } catch (_: Exception) {
+                                    syncMessage = "Consent failed - check connection"
+                                } finally {
+                                    isAcceptingConsent = false
+                                }
+                            }
+                        },
+                        enabled = !isAcceptingConsent,
+                        colors = ButtonDefaults.buttonColors(containerColor = SignalCyan)
+                    ) {
+                        Text(
+                            if (isAcceptingConsent) "Saving..." else "Accept Privacy Policy",
+                            color = Color.Black,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
 
         // ---- Live RF signal card ----
         Card(
@@ -374,6 +442,9 @@ fun DashboardScreen(
                                             } else {
                                                 "Uploaded ${acceptedIds.size}, rejected ${rejectedIds.size}"
                                             }
+                                        } else if (res.code() == 403) {
+                                            needsConsent = true
+                                            syncMessage = "Privacy consent required before uploading."
                                         } else {
                                             syncMessage = "Upload failed (HTTP ${res.code()})"
                                         }

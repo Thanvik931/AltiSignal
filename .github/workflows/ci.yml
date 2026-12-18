@@ -45,6 +45,8 @@ jobs:
         run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - name: Check migrations & migrate
         run: cd backend && python manage.py makemigrations --check --dry-run && python manage.py migrate --no-input
+      - name: Lint backend & audit dependencies
+        run: cd backend && ruff check --select F,E9 . && pip install pip-audit && pip-audit --desc
       - name: Run pytest suite
         run: cd backend && pytest --tb=short -q
 
@@ -66,6 +68,8 @@ jobs:
         run: cd frontend && pnpm tsc --noEmit
       - name: Lint frontend
         run: cd frontend && pnpm lint
+      - name: Audit production npm dependencies
+        run: cd frontend && pnpm audit --prod --audit-level=critical
       - name: Build Next.js frontend
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000

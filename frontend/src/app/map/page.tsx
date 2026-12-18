@@ -21,8 +21,9 @@ import type { AltitudeBand, MissionBriefResponse, RouteRiskResponse } from "@/ty
 
 export default function MapPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading, userLocation, locationPermission, requestLocation } =
+  const { user, isAuthenticated, isLoading, userLocation, locationPermission, requestLocation, acceptConsent } =
     useAuth();
+  const [isAcceptingConsent, setIsAcceptingConsent] = useState(false);
 
   const [altitudeBand, setAltitudeBand] = useState<AltitudeBand>("60");
   const { mapBounds, setMapBounds } = useMapBounds();
@@ -338,6 +339,44 @@ export default function MapPage() {
         altitudeBand={altitudeBand}
         missionBrief={missionBrief}
       />
+
+      {/* DPDP Privacy Consent Prompt for legacy accounts */}
+      {user && user.privacy_accepted === false && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-darkBorder bg-darkSurface p-6 text-slate-100 shadow-2xl">
+            <h2 className="text-base font-bold text-slate-100">Privacy &amp; Data Consent Required</h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300">
+              AltiSignal processes GPS coordinates, altitude telemetry, and optional phone numbers for airspace alerts
+              under India&apos;s DPDP Act. Please review our{" "}
+              <Link href="/privacy" className="text-signalCyan underline">
+                Privacy Policy
+              </Link>{" "}
+              and confirm consent to continue uploading telemetry.
+            </p>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                disabled={isAcceptingConsent}
+                onClick={async () => {
+                  setIsAcceptingConsent(true);
+                  try {
+                    await acceptConsent();
+                  } finally {
+                    setIsAcceptingConsent(false);
+                  }
+                }}
+                className="rounded-xl bg-signalCyan px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
+              >
+                {isAcceptingConsent ? "Saving..." : "Accept & Continue"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

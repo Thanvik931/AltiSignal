@@ -32,6 +32,7 @@ def trigger_aggregation(self, h3_indices: list, altitude_bands: list):
                 altitude_band__in=altitude_bands,
                 is_flagged=False,
             )
+            .order_by()
             .values_list("h3_index", "altitude_band")
             .distinct()
         )

@@ -61,7 +61,7 @@ class UploadWorker(
                     }
                     batches++
                 } else if (response.code() == 400) {
-                    dao.incrementAttempts(ids)
+                    dao.markRejected(ids)
                     return Result.failure()
                 } else {
                     return Result.retry()

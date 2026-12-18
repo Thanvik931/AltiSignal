@@ -124,6 +124,9 @@ export interface ContributorProfile {
   organisation?: string;
   total_measurements: number;
   is_flagged?: boolean;
+  privacy_accepted?: boolean;
+  privacy_accepted_at?: string | null;
+  privacy_policy_version?: string;
   created_at?: string;
 }
 

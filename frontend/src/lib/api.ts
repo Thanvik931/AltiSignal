@@ -234,6 +234,18 @@ export async function fetchProfile(): Promise<ContributorProfile> {
   });
 }
 
+export async function acceptPrivacyConsent(
+  version = "2026-12"
+): Promise<ContributorProfile> {
+  return apiFetch<ContributorProfile>("/api/v1/contributors/me/consent/", {
+    method: "POST",
+    body: JSON.stringify({
+      privacy_accepted: true,
+      privacy_policy_version: version,
+    }),
+  });
+}
+
 export async function fetchCells(
   bbox: MapBounds,
   altitude: AltitudeBand

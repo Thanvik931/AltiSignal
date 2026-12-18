@@ -3,6 +3,8 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  ApiError,
+  acceptPrivacyConsent,
   clearAuthFlagCookie,
   fetchProfile,
   hasAuthFlagCookie,
@@ -26,6 +28,7 @@ export interface AuthContextValue {
   requestLocation: () => void;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
+  acceptConsent: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -85,10 +88,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(profile);
           setAuthFlagCookie();
         }
-      } catch {
-        clearAuthFlagCookie();
-        if (active) {
-          setUser(null);
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          clearAuthFlagCookie();
+          if (active) {
+            setUser(null);
+          }
         }
       } finally {
         if (active) {
@@ -114,6 +119,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [requestLocation]
   );
 
+  const acceptConsent = useCallback(async () => {
+    const updated = await acceptPrivacyConsent("2026-12");
+    setUser(updated);
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -124,8 +134,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       requestLocation,
       login,
       logout,
+      acceptConsent,
     }),
-    [user, isLoading, userLocation, locationPermission, requestLocation, login, logout]
+    [user, isLoading, userLocation, locationPermission, requestLocation, login, logout, acceptConsent]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

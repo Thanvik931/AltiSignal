@@ -32,6 +32,9 @@ services:
     restart: unless-stopped
     ports: !reset []
     volumes: !reset []
+    env_file:
+      - path: .env.prod
+        required: false
     networks:
       - internal
       - default
@@ -52,6 +55,9 @@ services:
   celery-worker:
     restart: unless-stopped
     volumes: !reset []
+    env_file:
+      - path: .env.prod
+        required: false
     networks:
       - internal
     command: celery -A config worker -l info --concurrency=2

@@ -102,10 +102,12 @@ class ConsentView(APIView):
 
     def post(self, request):
         from django.utils import timezone
-        accepted = bool(request.data.get("privacy_accepted"))
-        if not accepted:
+        if not isinstance(request.data, dict):
+            return Response({"detail": "Invalid request payload."}, status=status.HTTP_400_BAD_REQUEST)
+        accepted = request.data.get("privacy_accepted")
+        if accepted is not True:
             return Response(
-                {"detail": "privacy_accepted must be true."},
+                {"detail": "privacy_accepted must be boolean true."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         version = str(request.data.get("privacy_policy_version") or "2026-12")[:20]

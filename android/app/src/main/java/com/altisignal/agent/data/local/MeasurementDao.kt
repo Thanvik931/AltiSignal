@@ -37,7 +37,10 @@ interface MeasurementDao {
     @Query("UPDATE measurements SET uploadAttempts = 999 WHERE id IN (:ids)")
     suspend fun markRejected(ids: List<Long>)
 
-    @Query("SELECT COUNT(*) FROM measurements WHERE isUploaded = 0 AND (ownerId = :ownerId OR ownerId = 0)")
+    @Query(
+        "SELECT COUNT(*) FROM measurements " +
+            "WHERE isUploaded = 0 AND (ownerId = :ownerId OR ownerId = 0) AND uploadAttempts < 100"
+    )
     fun getPendingCount(ownerId: Long): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM measurements")

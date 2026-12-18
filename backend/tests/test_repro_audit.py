@@ -390,3 +390,40 @@ def test_flagging_measurement_clears_stale_cell_stat(admin_user, test_user):
     r = c.patch(f"/api/v1/measurements/{m.id}/flag/", {"reason": "bad"}, format="json")
     assert r.status_code == 200
     assert not CellStat.objects.filter(h3_index=h3_idx, altitude_band="0").exists()
+
+
+@pytest.mark.django_db
+def test_trigger_aggregation_deduplicates_ordered_measurements(test_user, monkeypatch):
+    from apps.cells import tasks as cell_tasks
+
+    h3_idx = latlng_to_cell(17.40, 78.40, 8)
+    rows = [
+        Measurement(
+            contributor=test_user,
+            timestamp=timezone.now() - timedelta(seconds=i),
+            location=Point(78.40, 17.40, srid=4326),
+            altitude=10,
+            altitude_band="0",
+            rsrp=-90.0,
+            h3_index=h3_idx,
+        )
+        for i in range(60)
+    ]
+    Measurement.objects.bulk_create(rows)
+
+    calls = []
+    monkeypatch.setattr(cell_tasks, "_aggregate_cell", lambda *args: calls.append(args))
+    cell_tasks.trigger_aggregation([h3_idx], ["0"])
+    assert len(calls) == 1
+
+
+@pytest.mark.django_db
+def test_consent_endpoint_requires_strict_boolean(test_user):
+    c = APIClient(raise_request_exception=False)
+    c.force_authenticate(test_user)
+    for bad in ({"privacy_accepted": "false"}, {"privacy_accepted": 1}, {"privacy_accepted": False}, []):
+        r = c.post("/api/v1/contributors/me/consent/", bad, format="json")
+        assert r.status_code == 400
+    ok = c.post("/api/v1/contributors/me/consent/", {"privacy_accepted": True}, format="json")
+    assert ok.status_code == 200
+    assert ok.data["privacy_accepted"] is True

@@ -24,5 +24,14 @@ data class ContributorProfile(
     @SerializedName("reputation_weight")
     val reputationWeight: Double,
     @SerializedName("total_measurements")
-    val totalMeasurements: Int
+    val totalMeasurements: Int,
+    @SerializedName("privacy_accepted")
+    val privacyAccepted: Boolean = false
+)
+
+data class ConsentRequest(
+    @SerializedName("privacy_accepted")
+    val privacyAccepted: Boolean = true,
+    @SerializedName("privacy_policy_version")
+    val privacyPolicyVersion: String = "2026-12"
 )
