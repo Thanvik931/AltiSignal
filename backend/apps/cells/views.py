@@ -180,6 +180,12 @@ class AirspaceZoneListView(APIView):
                     "zone_type": z.zone_type,
                     "max_altitude_m": z.max_altitude_m,
                     "rule_citation": z.rule_citation,
+                    "source": z.source,
+                    "source_url": z.source_url,
+                    "data_version": z.data_version,
+                    "last_verified_at": z.last_verified_at.isoformat() if z.last_verified_at else None,
+                    "valid_until": z.valid_until.isoformat() if z.valid_until else None,
+                    "is_authoritative": z.is_authoritative,
                 },
             })
         return Response({"type": "FeatureCollection", "features": features})

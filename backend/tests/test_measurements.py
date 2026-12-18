@@ -3,7 +3,6 @@ Tests for POST /measurements endpoint.
 FR-6: Validate batch accept, coordinate ranges, RSRP plausibility.
 """
 import pytest
-from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 from apps.accounts.models import Contributor
@@ -15,6 +14,7 @@ def contributor(db):
         username="testuser",
         email="test@altisignal.dev",
         password="TestPass123!",
+        privacy_accepted=True,
     )
 
 

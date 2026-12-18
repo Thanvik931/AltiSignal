@@ -22,6 +22,7 @@ def test_user(db):
         username="tester",
         email="tester@altisignal.dev",
         password="TestPass123!",
+        privacy_accepted=True,
     )
 
 

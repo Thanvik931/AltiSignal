@@ -3,6 +3,8 @@ Contributor (custom user) model for AltiSignal.
 """
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
 
 
 class ContributorRole(models.TextChoices):
@@ -32,6 +34,7 @@ class Contributor(AbstractUser):
     is_flagged = models.BooleanField(default=False)
     privacy_accepted = models.BooleanField(default=False)
     privacy_accepted_at = models.DateTimeField(null=True, blank=True)
+    privacy_policy_version = models.CharField(max_length=20, default="2026-12")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -39,6 +42,13 @@ class Contributor(AbstractUser):
         db_table = "contributors"
         verbose_name = "Contributor"
         verbose_name_plural = "Contributors"
+        constraints = [
+            models.UniqueConstraint(
+                Lower("email"),
+                condition=~Q(email=""),
+                name="uniq_contributor_email_ci",
+            )
+        ]
 
     def __str__(self):
         return f"{self.username} ({self.role})"

@@ -84,6 +84,37 @@ class ProfileView(APIView):
         serializer.save()
         return Response(serializer.data)
 
+    def delete(self, request):
+        """DPDP right to erasure: delete user's measurements, drone sessions, and account."""
+        from apps.measurements.models import Measurement
+        from apps.cells.models import DroneSession
+        user = request.user
+        with transaction.atomic():
+            Measurement.objects.filter(contributor=user).delete()
+            DroneSession.objects.filter(owner=user).delete()
+            user.delete()
+        return Response({"deleted": True}, status=status.HTTP_200_OK)
+
+
+class ConsentView(APIView):
+    """POST /api/v1/contributors/me/consent/ — record DPDP consent for existing/Android users."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from django.utils import timezone
+        accepted = bool(request.data.get("privacy_accepted"))
+        if not accepted:
+            return Response(
+                {"detail": "privacy_accepted must be true."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        version = str(request.data.get("privacy_policy_version") or "2026-12")[:20]
+        request.user.privacy_accepted = True
+        request.user.privacy_accepted_at = timezone.now()
+        request.user.privacy_policy_version = version
+        request.user.save(update_fields=["privacy_accepted", "privacy_accepted_at", "privacy_policy_version"])
+        return Response(ContributorProfileSerializer(request.user).data, status=status.HTTP_200_OK)
+
 
 class CookieLoginView(APIView):
     """GET primes CSRF cookie; POST /api/v1/auth/cookie/login/ sets HttpOnly JWT cookies."""

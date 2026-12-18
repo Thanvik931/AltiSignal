@@ -135,5 +135,13 @@ class Command(BaseCommand):
                 )
             )
 
+        now = datetime.now(timezone.utc)
+        for z in zones:
+            z.source = "AltiSignal Derived (DGCA Drone Rules 2021)"
+            z.source_url = "https://digitalsky.dgca.gov.in/home"
+            z.data_version = "2026.1"
+            z.last_verified_at = now
+            z.is_authoritative = False
+
         AirspaceZone.objects.bulk_create(zones)
         self.stdout.write(f"Loaded {len(zones)} geodesic AirspaceZone rings.")

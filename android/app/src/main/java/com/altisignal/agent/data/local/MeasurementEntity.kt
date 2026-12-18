@@ -15,12 +15,14 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["isUploaded"]),
         Index(value = ["sessionId"]),
-        Index(value = ["timestamp"])
+        Index(value = ["timestamp"]),
+        Index(value = ["ownerId"])
     ]
 )
 data class MeasurementEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+    val ownerId: Long = 0L,
     val sessionId: String,
     val timestamp: String,
     val longitude: Double,

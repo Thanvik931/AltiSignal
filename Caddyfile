@@ -3,8 +3,15 @@
     reverse_proxy backend:8000
   }
 
-  handle /admin/* {
+  @admin_allowed {
+    path /admin/*
+    remote_ip {$ADMIN_ALLOWLIST_CIDR:127.0.0.1/32}
+  }
+  handle @admin_allowed {
     reverse_proxy backend:8000
+  }
+  handle /admin/* {
+    respond "Forbidden" 403
   }
 
   handle /static/* {

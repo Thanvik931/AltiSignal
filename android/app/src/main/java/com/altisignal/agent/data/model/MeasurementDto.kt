@@ -28,9 +28,15 @@ data class BatchUploadRequest(
     val readings: List<MeasurementUploadDto>
 )
 
+data class BatchUploadErrorItem(
+    val index: Int,
+    val errors: Any? = null
+)
+
 data class BatchUploadResponse(
     val accepted: Int,
     val rejected: Int,
+    val errors: List<BatchUploadErrorItem>? = null,
     val message: String?
 )
 

@@ -162,15 +162,27 @@ export interface AirspaceHit {
   max_altitude_m: number;
   exceeds_limit: boolean;
   rule_citation: string;
+  source?: string;
+  source_url?: string;
+  data_version?: string;
+  last_verified_at?: string | null;
+  is_authoritative?: boolean;
 }
 
-export type MissionBriefVerdict = "GO" | "CAUTION" | "NO_GO" | "INSUFFICIENT_DATA";
+export type MissionBriefVerdict =
+  | "GO"
+  | "CAUTION"
+  | "PERMISSION_REQUIRED"
+  | "UNVERIFIED_AIRSPACE"
+  | "NO_GO"
+  | "INSUFFICIENT_DATA";
 
 export interface MissionBriefResponse {
   verdict: MissionBriefVerdict;
   summary: string;
   recommended_altitude_band: AltitudeBand | null;
   airspace_hits: AirspaceHit[];
+  airspace_authoritative?: boolean;
   rf_risk: RouteRiskResponse;
 }
 

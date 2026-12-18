@@ -81,7 +81,9 @@ fun DashboardScreen(
     val activeSessionId by RecordingService.activeSessionId.collectAsState()
     val latestMeasurement by RecordingService.latestMeasurement.collectAsState()
 
-    val pendingCount by remember { dao.getPendingCount() }.collectAsState(initial = 0)
+    val pendingCount by remember(sessionManager.contributorId) {
+        dao.getPendingCount(sessionManager.contributorId)
+    }.collectAsState(initial = 0)
 
     // Keep showing the last session's summary after recording stops.
     var lastSessionId by remember { mutableStateOf<String?>(null) }
@@ -128,10 +130,7 @@ fun DashboardScreen(
             OutlinedButton(
                 onClick = {
                     RecordingService.stop(context)
-                    scope.launch {
-                        dao.clearAll()
-                        onLogout()
-                    }
+                    onLogout()
                 },
                 shape = RoundedCornerShape(8.dp)
             ) {
@@ -355,13 +354,26 @@ fun DashboardScreen(
                             syncMessage = null
                             scope.launch {
                                 try {
-                                    val batch = dao.getUnuploadedBatch(100)
+                                    val ownerId = sessionManager.contributorId
+                                    val batch = dao.getUnuploadedBatch(ownerId, 100)
                                     if (batch.isNotEmpty()) {
                                         val dtoList = batch.map { it.toUploadDto() }
                                         val res = api.uploadBatch(BatchUploadRequest(dtoList))
                                         if (res.isSuccessful) {
-                                            dao.markUploaded(batch.map { it.id })
-                                            syncMessage = "Uploaded ${batch.size} readings"
+                                            val rejectedIndices = res.body()?.errors?.map { it.index }?.toSet() ?: emptySet()
+                                            val acceptedIds = batch.mapIndexedNotNull { idx, item ->
+                                                if (idx !in rejectedIndices) item.id else null
+                                            }
+                                            val rejectedIds = batch.mapIndexedNotNull { idx, item ->
+                                                if (idx in rejectedIndices) item.id else null
+                                            }
+                                            if (acceptedIds.isNotEmpty()) dao.markUploaded(acceptedIds)
+                                            if (rejectedIds.isNotEmpty()) dao.markRejected(rejectedIds)
+                                            syncMessage = if (rejectedIds.isEmpty()) {
+                                                "Uploaded ${acceptedIds.size} readings"
+                                            } else {
+                                                "Uploaded ${acceptedIds.size}, rejected ${rejectedIds.size}"
+                                            }
                                         } else {
                                             syncMessage = "Upload failed (HTTP ${res.code()})"
                                         }
@@ -393,6 +405,15 @@ fun DashboardScreen(
                         "Pending",
                         "$pendingCount",
                         color = if (pendingCount > 0) SignalYellow else Color.Gray
+                    )
+                }
+
+                if (pendingCount > 0) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "$pendingCount unsent readings saved for this account — tap Sync before switching users.",
+                        color = SignalYellow,
+                        fontSize = 11.sp
                     )
                 }
 

@@ -116,13 +116,23 @@ export function RouteRiskPanel({
                   missionBrief.verdict === "GO"
                     ? "border-signalGreen/40 bg-signalGreen/15 text-signalGreen"
                     : missionBrief.verdict === "CAUTION" ||
-                        missionBrief.verdict === "INSUFFICIENT_DATA"
+                        missionBrief.verdict === "INSUFFICIENT_DATA" ||
+                        missionBrief.verdict === "PERMISSION_REQUIRED" ||
+                        missionBrief.verdict === "UNVERIFIED_AIRSPACE"
                       ? "border-signalYellow/40 bg-signalYellow/15 text-signalYellow"
                       : "border-signalRed/45 bg-signalRed/15 text-signalRed"
                 }`}
               >
-                MISSION BRIEF: {missionBrief.verdict.replace("_", "-")}
+                MISSION BRIEF: {missionBrief.verdict.replace(/_/g, " ")}
               </span>
+              <a
+                href="https://digitalsky.dgca.gov.in/home"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-medium text-signalCyan underline underline-offset-2 hover:text-cyan-300"
+              >
+                Verify on DigitalSky ↗
+              </a>
               {missionBrief.recommended_altitude_band &&
                 missionBrief.recommended_altitude_band !== result.altitude_band &&
                 onSelectAltitude && (

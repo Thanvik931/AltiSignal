@@ -8,7 +8,7 @@ from django.http import StreamingHttpResponse
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from django.contrib.gis.geos import Polygon
 
@@ -45,6 +45,11 @@ class MeasurementBatchView(APIView):
                     "before storage. Returns count of accepted/rejected readings.",
     )
     def post(self, request):
+        if not getattr(request.user, "privacy_accepted", False):
+            return Response(
+                {"accepted": 0, "rejected": 0, "errors": ["Privacy policy consent is required before uploading telemetry."]},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if getattr(request.user, "is_flagged", False) or getattr(request.user, "reputation_weight", 1.0) <= 0:
             return Response(
                 {"accepted": 0, "rejected": 0, "errors": ["Contributor account is flagged or suspended."]},

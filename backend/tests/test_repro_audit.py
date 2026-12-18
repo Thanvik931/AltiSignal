@@ -356,7 +356,13 @@ def test_geodesic_airspace_buffer_east_west(test_user):
 @pytest.mark.django_db
 def test_duplicate_email_registration_rejected():
     c = APIClient()
-    ok = {"username": "u_email_1", "email": "dup@example.com", "password": "Str0ng!Pass#99", "password2": "Str0ng!Pass#99"}
+    ok = {
+        "username": "u_email_1",
+        "email": "dup@example.com",
+        "password": "Str0ng!Pass#99",
+        "password2": "Str0ng!Pass#99",
+        "privacy_accepted": True,
+    }
     r1 = c.post("/api/v1/auth/register/", ok, format="json")
     assert r1.status_code == 201
     r2 = c.post("/api/v1/auth/register/", dict(ok, username="u_email_2", email="DUP@example.com"), format="json")

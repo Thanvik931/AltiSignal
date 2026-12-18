@@ -15,7 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -104,7 +104,7 @@ fun LoginScreen(
                 value = serverUrl,
                 onValueChange = { serverUrl = it },
                 label = { Text("Backend URL") },
-                leadingIcon = { Icon(Icons.Default.Storage, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(

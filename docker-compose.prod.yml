@@ -31,6 +31,7 @@ services:
   backend:
     restart: unless-stopped
     ports: !reset []
+    volumes: !reset []
     networks:
       - internal
       - default
@@ -41,12 +42,16 @@ services:
              gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --threads 2 --timeout 120"
     environment:
       DEBUG: "False"
+      ALLOWED_HOSTS: "${DOMAIN_NAME},localhost"
+      CSRF_TRUSTED_ORIGINS: "https://${DOMAIN_NAME}"
+      CORS_ALLOWED_ORIGINS: "https://${DOMAIN_NAME}"
       DATABASE_URL: "postgis://${POSTGRES_USER:-altisignal}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-altisignal}"
       CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
       CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD}@redis:6379/0"
 
   celery-worker:
     restart: unless-stopped
+    volumes: !reset []
     networks:
       - internal
     command: celery -A config worker -l info --concurrency=2

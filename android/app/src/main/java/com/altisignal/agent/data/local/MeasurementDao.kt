@@ -21,8 +21,12 @@ interface MeasurementDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(measurements: List<MeasurementEntity>)
 
-    @Query("SELECT * FROM measurements WHERE isUploaded = 0 AND uploadAttempts < 100 ORDER BY id ASC LIMIT :limit")
-    suspend fun getUnuploadedBatch(limit: Int = 500): List<MeasurementEntity>
+    @Query(
+        "SELECT * FROM measurements " +
+            "WHERE isUploaded = 0 AND (ownerId = :ownerId OR ownerId = 0) AND uploadAttempts < 100 " +
+            "ORDER BY id ASC LIMIT :limit"
+    )
+    suspend fun getUnuploadedBatch(ownerId: Long, limit: Int = 500): List<MeasurementEntity>
 
     @Query("UPDATE measurements SET isUploaded = 1 WHERE id IN (:ids)")
     suspend fun markUploaded(ids: List<Long>)
@@ -30,8 +34,11 @@ interface MeasurementDao {
     @Query("UPDATE measurements SET uploadAttempts = uploadAttempts + 1 WHERE id IN (:ids)")
     suspend fun incrementAttempts(ids: List<Long>)
 
-    @Query("SELECT COUNT(*) FROM measurements WHERE isUploaded = 0")
-    fun getPendingCount(): Flow<Int>
+    @Query("UPDATE measurements SET uploadAttempts = 999 WHERE id IN (:ids)")
+    suspend fun markRejected(ids: List<Long>)
+
+    @Query("SELECT COUNT(*) FROM measurements WHERE isUploaded = 0 AND (ownerId = :ownerId OR ownerId = 0)")
+    fun getPendingCount(ownerId: Long): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM measurements")
     fun getTotalCount(): Flow<Int>
@@ -48,7 +55,4 @@ interface MeasurementDao {
 
     @Query("DELETE FROM measurements WHERE isUploaded = 1 AND id < :beforeId")
     suspend fun pruneOldUploaded(beforeId: Long)
-
-    @Query("DELETE FROM measurements")
-    suspend fun clearAll()
 }

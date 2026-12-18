@@ -111,6 +111,12 @@ class AirspaceZone(models.Model):
     starts_at = models.DateTimeField(null=True, blank=True)
     ends_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True, db_index=True)
+    source = models.CharField(max_length=120, default="AltiSignal Derived (DGCA Drone Rules 2021)")
+    source_url = models.CharField(max_length=300, default="https://digitalsky.dgca.gov.in/home")
+    data_version = models.CharField(max_length=40, default="2026.1")
+    last_verified_at = models.DateTimeField(null=True, blank=True)
+    valid_until = models.DateTimeField(null=True, blank=True)
+    is_authoritative = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

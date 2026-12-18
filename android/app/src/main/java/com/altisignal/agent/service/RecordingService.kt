@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.altisignal.agent.AltiSignalApp
 import com.altisignal.agent.collector.AltitudeClassifier
@@ -17,6 +18,7 @@ import com.altisignal.agent.collector.LocationCollector
 import com.altisignal.agent.collector.TelephonyCollector
 import com.altisignal.agent.data.local.MeasurementEntity
 import com.altisignal.agent.ui.MainActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +53,7 @@ class RecordingService : Service() {
     private lateinit var barometerCollector: BarometerCollector
     @Volatile
     private var groundGpsAltitudeM: Double? = null
+    private var recordingJob: Job? = null
 
     private var currentSessionId: String = ""
     private var selectedAltitudeBand: String = AltitudeClassifier.BAND_GROUND
@@ -86,6 +89,7 @@ class RecordingService : Service() {
     }
 
     private fun startRecording(sessionId: String) {
+        if (recordingJob?.isActive == true) return
         currentSessionId = sessionId
         _isRecording.value = true
         _activeSessionId.value = sessionId
@@ -94,7 +98,7 @@ class RecordingService : Service() {
 
         startForeground(NOTIFICATION_ID, buildNotification("Recording at 1 Hz…"))
 
-        serviceScope.launch {
+        recordingJob = serviceScope.launch {
             val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
                 timeZone = TimeZone.getTimeZone("UTC")
             }
@@ -102,61 +106,82 @@ class RecordingService : Service() {
             val app = application as AltiSignalApp
             val dao = app.database.measurementDao()
 
-            while (isActive && _isRecording.value) {
-                val rf = telephonyCollector.collect()
-                val fix = locationCollector.currentFix.value
-                val baroAltitude = barometerCollector.getRelativeAltitudeMeters()
+            try {
+                while (isActive && _isRecording.value) {
+                    try {
+                        val rf = telephonyCollector.collect()
+                        val fix = locationCollector.currentFix.value
+                        val baroAltitude = barometerCollector.getRelativeAltitudeMeters()
 
-                if (rf != null && fix != null) {
-                    if (groundGpsAltitudeM == null) {
-                        groundGpsAltitudeM = fix.altitude
+                        if (rf != null && fix != null) {
+                            if (groundGpsAltitudeM == null) {
+                                groundGpsAltitudeM = fix.altitude
+                            }
+                            val gpsAgl = (fix.altitude - (groundGpsAltitudeM ?: fix.altitude)).coerceAtLeast(0.0)
+                            val finalAltitude = baroAltitude ?: gpsAgl
+                            val band = selectedAltitudeBand.ifBlank {
+                                AltitudeClassifier.classify(finalAltitude)
+                            }
+
+                            val entity = MeasurementEntity(
+                                ownerId = app.sessionManager.contributorId,
+                                sessionId = currentSessionId,
+                                timestamp = isoFormat.format(Date()),
+                                longitude = fix.longitude,
+                                latitude = fix.latitude,
+                                altitude = finalAltitude,
+                                altitudeBand = band,
+                                rsrp = rf.rsrp,
+                                rsrq = rf.rsrq,
+                                sinr = rf.sinr,
+                                cellId = rf.cellId,
+                                pci = rf.pci,
+                                band = rf.band,
+                                networkType = rf.networkType,
+                                deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
+                                operator = rf.operator
+                            )
+
+                            dao.insert(entity)
+                            _latestMeasurement.value = entity
+
+                            updateNotification(
+                                "RSRP: ${rf.rsrp.toInt()} dBm · Alt: ${finalAltitude.toInt()}m (${band}m)"
+                            )
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("RecordingService", "Error capturing telemetry sample", e)
                     }
-                    val gpsAgl = (fix.altitude - (groundGpsAltitudeM ?: fix.altitude)).coerceAtLeast(0.0)
-                    val finalAltitude = baroAltitude ?: gpsAgl
-                    val band = selectedAltitudeBand.ifBlank {
-                        AltitudeClassifier.classify(finalAltitude)
-                    }
 
-                    val entity = MeasurementEntity(
-                        sessionId = currentSessionId,
-                        timestamp = isoFormat.format(Date()),
-                        longitude = fix.longitude,
-                        latitude = fix.latitude,
-                        altitude = finalAltitude,
-                        altitudeBand = band,
-                        rsrp = rf.rsrp,
-                        rsrq = rf.rsrq,
-                        sinr = rf.sinr,
-                        cellId = rf.cellId,
-                        pci = rf.pci,
-                        band = rf.band,
-                        networkType = rf.networkType,
-                        deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
-                        operator = rf.operator
-                    )
-
-                    dao.insert(entity)
-                    _latestMeasurement.value = entity
-
-                    updateNotification(
-                        "RSRP: ${rf.rsrp.toInt()} dBm · Alt: ${finalAltitude.toInt()}m (${band}m)"
-                    )
+                    delay(1000L)
                 }
-
-                delay(1000L)
+            } finally {
+                _isRecording.value = false
+                _activeSessionId.value = null
+                _latestMeasurement.value = null
             }
         }
     }
 
     private fun stopRecording() {
         _isRecording.value = false
+        recordingJob?.cancel()
+        recordingJob = null
         _activeSessionId.value = null
+        _latestMeasurement.value = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        _isRecording.value = false
+        _activeSessionId.value = null
+        _latestMeasurement.value = null
+        recordingJob?.cancel()
+        recordingJob = null
         locationCollector.stop()
         barometerCollector.stop()
         serviceJob.cancel()

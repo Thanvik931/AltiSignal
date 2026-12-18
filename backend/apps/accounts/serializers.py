@@ -13,14 +13,20 @@ Contributor = get_user_model()
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
     password2 = serializers.CharField(write_only=True, label="Confirm password")
-    privacy_accepted = serializers.BooleanField(required=False, default=False)
+    privacy_accepted = serializers.BooleanField(required=True)
+    privacy_policy_version = serializers.CharField(required=False, default="2026-12", max_length=20)
 
     class Meta:
         model = Contributor
         fields = [
             "username", "email", "password", "password2",
-            "organisation", "phone_number", "privacy_accepted",
+            "organisation", "phone_number", "privacy_accepted", "privacy_policy_version",
         ]
+
+    def validate_privacy_accepted(self, value):
+        if not value:
+            raise serializers.ValidationError("Privacy policy consent is required.")
+        return value
 
     def validate_email(self, value):
         email = (value or "").strip().lower()
@@ -46,9 +52,9 @@ class ContributorProfileSerializer(serializers.ModelSerializer):
         fields = [
             "id", "username", "email", "phone_number", "role", "reputation_weight",
             "bio", "organisation", "total_measurements", "is_flagged",
-            "privacy_accepted", "privacy_accepted_at", "created_at",
+            "privacy_accepted", "privacy_accepted_at", "privacy_policy_version", "created_at",
         ]
         read_only_fields = [
             "id", "role", "reputation_weight", "total_measurements",
-            "is_flagged", "privacy_accepted", "privacy_accepted_at", "created_at",
+            "is_flagged", "privacy_accepted", "privacy_accepted_at", "privacy_policy_version", "created_at",
         ]

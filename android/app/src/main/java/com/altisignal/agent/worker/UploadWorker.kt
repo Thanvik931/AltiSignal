@@ -16,11 +16,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Periodic WorkManager job that drains the local measurement buffer
- * to the backend in 100-reading batches (FR-3).
- *
- * Only runs when the device has network connectivity.  Retries with
- * exponential backoff on transient failures and increments the per-row
- * attempt counter so stale readings can be pruned later.
+ * to the backend in batches (FR-3) for the currently signed-in owner.
  */
 class UploadWorker(
     appContext: Context,
@@ -33,10 +29,11 @@ class UploadWorker(
         val api = app.networkClient.createApi()
 
         if (!app.sessionManager.isLoggedIn) return Result.failure()
+        val ownerId = app.sessionManager.contributorId
 
         var batches = 0
         while (batches < 10) {
-            val batch = dao.getUnuploadedBatch(limit = 500)
+            val batch = dao.getUnuploadedBatch(ownerId = ownerId, limit = 500)
             if (batch.isEmpty()) break
 
             val ids = batch.map { it.id }
@@ -45,13 +42,25 @@ class UploadWorker(
             try {
                 val response = api.uploadBatch(BatchUploadRequest(readings = dtoList))
                 if (response.isSuccessful) {
-                    dao.markUploaded(ids)
-                    val maxId = ids.maxOrNull() ?: 0L
+                    val rejectedIndices = response.body()?.errors?.map { it.index }?.toSet() ?: emptySet()
+                    val acceptedIds = batch.mapIndexedNotNull { idx, item ->
+                        if (idx !in rejectedIndices) item.id else null
+                    }
+                    val rejectedIds = batch.mapIndexedNotNull { idx, item ->
+                        if (idx in rejectedIndices) item.id else null
+                    }
+                    if (acceptedIds.isNotEmpty()) {
+                        dao.markUploaded(acceptedIds)
+                    }
+                    if (rejectedIds.isNotEmpty()) {
+                        dao.markRejected(rejectedIds)
+                    }
+                    val maxId = acceptedIds.maxOrNull() ?: 0L
                     if (maxId > 1000L) {
                         dao.pruneOldUploaded(maxId - 1000L)
                     }
                     batches++
-                } else if (response.code() in 400..499) {
+                } else if (response.code() == 400) {
                     dao.incrementAttempts(ids)
                     return Result.failure()
                 } else {

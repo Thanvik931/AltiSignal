@@ -207,6 +207,7 @@ def compute_mission_brief(route_geojson: dict, altitude_band: str) -> dict:
       2. Exact PostGIS AirspaceZone geometry intersection (regulatory + temporary notices)
       3. Safe-Altitude Optimizer across ["0", "30", "60", "90", "120"]
     """
+    from datetime import timedelta
     import json
     from django.contrib.gis.geos import GEOSGeometry
     from django.db.models import Q
@@ -217,21 +218,36 @@ def compute_mission_brief(route_geojson: dict, altitude_band: str) -> dict:
     requested_alt_m = int(altitude_band)
 
     now = timezone.now()
+    stale_cutoff = now - timedelta(days=30)
     route_geom = GEOSGeometry(json.dumps(route_geojson), srid=4326)
-    active_zones = (
-        AirspaceZone.objects.filter(is_active=True, geometry__intersects=route_geom)
+    all_active_zones = (
+        AirspaceZone.objects.filter(is_active=True)
         .filter(Q(starts_at__isnull=True) | Q(starts_at__lte=now))
         .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=now))
     )
+    active_zones = all_active_zones.filter(geometry__intersects=route_geom)
 
     airspace_hits = []
     has_red = False
+    has_permission_required = False
     has_alt_conflict = False
     min_permitted_alt = 120
 
     for z in active_zones:
         exceeds = requested_alt_m > z.max_altitude_m
-        if z.zone_type == AirspaceZone.ZONE_RED_NFZ or z.max_altitude_m == 0:
+        if z.zone_type == AirspaceZone.ZONE_RED_NFZ:
+            has_red = True
+            min_permitted_alt = 0
+        elif z.zone_type == AirspaceZone.ZONE_YELLOW_AUTH:
+            if z.max_altitude_m == 0:
+                has_permission_required = True
+                min_permitted_alt = 0
+            elif exceeds:
+                has_alt_conflict = True
+                min_permitted_alt = min(min_permitted_alt, z.max_altitude_m)
+            else:
+                min_permitted_alt = min(min_permitted_alt, z.max_altitude_m)
+        elif z.max_altitude_m == 0:
             has_red = True
             min_permitted_alt = 0
         elif exceeds:
@@ -246,11 +262,16 @@ def compute_mission_brief(route_geojson: dict, altitude_band: str) -> dict:
             "max_altitude_m": z.max_altitude_m,
             "exceeds_limit": exceeds,
             "rule_citation": z.rule_citation,
+            "source": z.source,
+            "source_url": z.source_url,
+            "data_version": z.data_version,
+            "last_verified_at": z.last_verified_at.isoformat() if z.last_verified_at else None,
+            "is_authoritative": z.is_authoritative,
         })
 
     # Safe-Altitude Optimizer: find lowest-risk band within airspace limit, preferring sufficient data
     recommended_band = altitude_band
-    if not has_red:
+    if not has_red and not has_permission_required:
         best_score = (2, float("inf"))
         for candidate in ("30", "60", "90", "120", "0"):
             if int(candidate) > min_permitted_alt:
@@ -263,9 +284,27 @@ def compute_mission_brief(route_geojson: dict, altitude_band: str) -> dict:
 
     overall_rf = rf_result["overall_risk"]
     has_sufficient_data = rf_result.get("has_sufficient_data", False)
+    has_unverified_airspace = (
+        not all_active_zones.exists()
+        or all_active_zones.filter(
+            Q(is_authoritative=False)
+            | Q(last_verified_at__isnull=True)
+            | Q(last_verified_at__lt=stale_cutoff)
+        ).exists()
+    )
+
     if has_red:
         verdict = "NO_GO"
-        summary = "Route intersects a prohibited No-Fly Zone. Do not launch without official DGCA/ATC exemption."
+        summary = (
+            "Route intersects a prohibited Red No-Fly Zone. "
+            "Permission from the Central Government is required before flight."
+        )
+    elif has_permission_required:
+        verdict = "PERMISSION_REQUIRED"
+        summary = (
+            f"Route enters an Airport Yellow Zone (0 m AGL ceiling) at {altitude_band}m. "
+            "Permission from the ATC authority is required before flight."
+        )
     elif has_alt_conflict:
         verdict = "CAUTION"
         summary = (
@@ -285,6 +324,12 @@ def compute_mission_brief(route_geojson: dict, altitude_band: str) -> dict:
             f"Elevated RF link-loss risk at {altitude_band}m ({round(overall_rf * 100)}%). "
             f"Recommended safer altitude: {recommended_band}m."
         )
+    elif has_unverified_airspace:
+        verdict = "UNVERIFIED_AIRSPACE"
+        summary = (
+            f"RF link-loss is acceptable ({round(overall_rf * 100)}%) at {altitude_band}m AGL, "
+            "but airspace zones are derived/unverified or older than 30 days. Verify on DigitalSky before flight."
+        )
     else:
         verdict = "GO"
         summary = (
@@ -295,7 +340,8 @@ def compute_mission_brief(route_geojson: dict, altitude_band: str) -> dict:
     return {
         "verdict": verdict,
         "summary": summary,
-        "recommended_altitude_band": None if has_red else recommended_band,
+        "recommended_altitude_band": None if (has_red or has_permission_required) else recommended_band,
         "airspace_hits": airspace_hits,
+        "airspace_authoritative": not has_unverified_airspace,
         "rf_risk": rf_result,
     }

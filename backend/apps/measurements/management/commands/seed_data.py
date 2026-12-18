@@ -49,7 +49,6 @@ class Command(BaseCommand):
         parser.add_argument("--contributors", type=int, default=5, help="Number of contributor accounts.")
 
     def handle(self, *args, **options):
-        from django.conf import settings
         from django.core.management.base import CommandError
         import os
         import secrets

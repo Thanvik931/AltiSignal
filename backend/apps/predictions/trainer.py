@@ -150,7 +150,7 @@ def train_model() -> dict:
     model_path = models_dir / f"xgb_link_loss_v{version}.json"
     model.save_model(str(model_path))
 
-    should_activate = auc >= baseline_auc or not ModelRun.objects.filter(is_active=True).exists()
+    should_activate = auc > 0.55 and auc > baseline_auc
     with transaction.atomic():
         if should_activate:
             ModelRun.objects.filter(is_active=True).update(is_active=False)
