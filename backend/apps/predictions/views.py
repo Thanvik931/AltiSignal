@@ -173,6 +173,11 @@ class DroneSessionCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        if getattr(request.user, "is_demo", False):
+            return Response(
+                {"detail": "Read-only demo account cannot create drone sessions."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         try:
             lat = float(request.data.get("lat", 17.385))
             lng = float(request.data.get("lng", 78.4867))

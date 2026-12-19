@@ -77,6 +77,11 @@ class ProfileView(APIView):
         return Response(ContributorProfileSerializer(request.user).data)
 
     def patch(self, request):
+        if getattr(request.user, "is_demo", False):
+            return Response(
+                {"detail": "Read-only demo account cannot be modified."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         serializer = ContributorProfileSerializer(
             request.user, data=request.data, partial=True
         )
@@ -86,6 +91,11 @@ class ProfileView(APIView):
 
     def delete(self, request):
         """DPDP right to erasure: delete user's measurements, drone sessions, and account."""
+        if getattr(request.user, "is_demo", False):
+            return Response(
+                {"detail": "Read-only demo account cannot be deleted."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         from apps.measurements.models import Measurement
         from apps.cells.models import DroneSession
         user = request.user
@@ -102,6 +112,11 @@ class ConsentView(APIView):
 
     def post(self, request):
         from django.utils import timezone
+        if getattr(request.user, "is_demo", False):
+            return Response(
+                {"detail": "Read-only demo account cannot modify consent."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not isinstance(request.data, dict):
             return Response({"detail": "Invalid request payload."}, status=status.HTTP_400_BAD_REQUEST)
         accepted = request.data.get("privacy_accepted")
@@ -146,6 +161,51 @@ class CookieLoginView(APIView):
 
         refresh = RefreshToken.for_user(user)
         response = Response({"user": ContributorProfileSerializer(user).data}, status=status.HTTP_200_OK)
+        _set_auth_cookies(response, str(refresh.access_token), str(refresh))
+        get_token(request)
+        return response
+
+
+class DemoLoginView(APIView):
+    """POST /api/v1/auth/cookie/demo/ — signs into a passwordless, read-only demo account."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+
+    def post(self, request):
+        if not getattr(settings, "ENABLE_DEMO_LOGIN", True):
+            return Response({"detail": "Demo login is disabled."}, status=status.HTTP_403_FORBIDDEN)
+
+        from django.utils import timezone
+        from .models import ContributorRole
+
+        UserModel = get_user_model()
+        demo_user, created = UserModel.objects.get_or_create(
+            username="demo_viewer",
+            defaults={
+                "email": "",
+                "phone_number": "",
+                "organisation": "AltiSignal Read-Only Demo",
+                "role": ContributorRole.CONTRIBUTOR,
+                "reputation_weight": 0.0,
+                "is_staff": False,
+                "is_superuser": False,
+                "is_demo": True,
+                "privacy_accepted": True,
+                "privacy_accepted_at": timezone.now(),
+            },
+        )
+        if created or demo_user.has_usable_password() or not demo_user.is_demo or not demo_user.privacy_accepted:
+            demo_user.set_unusable_password()
+            demo_user.is_demo = True
+            demo_user.is_staff = False
+            demo_user.is_superuser = False
+            demo_user.privacy_accepted = True
+            demo_user.privacy_accepted_at = demo_user.privacy_accepted_at or timezone.now()
+            demo_user.save()
+
+        refresh = RefreshToken.for_user(demo_user)
+        response = Response({"user": ContributorProfileSerializer(demo_user).data}, status=status.HTTP_200_OK)
         _set_auth_cookies(response, str(refresh.access_token), str(refresh))
         get_token(request)
         return response

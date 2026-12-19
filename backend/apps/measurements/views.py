@@ -45,6 +45,11 @@ class MeasurementBatchView(APIView):
                     "before storage. Returns count of accepted/rejected readings.",
     )
     def post(self, request):
+        if getattr(request.user, "is_demo", False):
+            return Response(
+                {"accepted": 0, "rejected": 0, "errors": ["Read-only demo account cannot upload measurements."]},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not getattr(request.user, "privacy_accepted", False):
             return Response(
                 {"accepted": 0, "rejected": 0, "errors": ["Privacy policy consent is required before uploading telemetry."]},

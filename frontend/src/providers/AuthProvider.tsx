@@ -6,6 +6,7 @@ import {
   ApiError,
   acceptPrivacyConsent,
   clearAuthFlagCookie,
+  demoLogin as demoLoginRequest,
   fetchProfile,
   hasAuthFlagCookie,
   login as loginRequest,
@@ -27,6 +28,7 @@ export interface AuthContextValue {
   locationPermission: "idle" | "granted" | "denied";
   requestLocation: () => void;
   login: (username: string, password: string) => Promise<void>;
+  demoLogin: () => Promise<void>;
   logout: () => void;
   acceptConsent: () => Promise<void>;
 }
@@ -119,6 +121,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [requestLocation]
   );
 
+  const demoLogin = useCallback(async () => {
+    const res = await demoLoginRequest();
+    setAuthFlagCookie();
+    setUser(res.user);
+    requestLocation();
+  }, [requestLocation]);
+
   const acceptConsent = useCallback(async () => {
     const updated = await acceptPrivacyConsent("2026-12");
     setUser(updated);
@@ -133,10 +142,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       locationPermission,
       requestLocation,
       login,
+      demoLogin,
       logout,
       acceptConsent,
     }),
-    [user, isLoading, userLocation, locationPermission, requestLocation, login, logout, acceptConsent]
+    [user, isLoading, userLocation, locationPermission, requestLocation, login, demoLogin, logout, acceptConsent]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

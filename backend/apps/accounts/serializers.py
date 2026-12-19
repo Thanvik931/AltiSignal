@@ -51,10 +51,10 @@ class ContributorProfileSerializer(serializers.ModelSerializer):
         model = Contributor
         fields = [
             "id", "username", "email", "phone_number", "role", "reputation_weight",
-            "bio", "organisation", "total_measurements", "is_flagged",
+            "bio", "organisation", "total_measurements", "is_flagged", "is_demo",
             "privacy_accepted", "privacy_accepted_at", "privacy_policy_version", "created_at",
         ]
         read_only_fields = [
             "id", "role", "reputation_weight", "total_measurements",
-            "is_flagged", "privacy_accepted", "privacy_accepted_at", "privacy_policy_version", "created_at",
+            "is_flagged", "is_demo", "privacy_accepted", "privacy_accepted_at", "privacy_policy_version", "created_at",
         ]

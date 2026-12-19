@@ -32,6 +32,7 @@ class Contributor(AbstractUser):
     phone_number = models.CharField(max_length=20, blank=True)
     total_measurements = models.PositiveIntegerField(default=0)
     is_flagged = models.BooleanField(default=False)
+    is_demo = models.BooleanField(default=False)
     privacy_accepted = models.BooleanField(default=False)
     privacy_accepted_at = models.DateTimeField(null=True, blank=True)
     privacy_policy_version = models.CharField(max_length=20, default="2026-12")

@@ -209,6 +209,13 @@ export async function login(
   });
 }
 
+export async function demoLogin(): Promise<{ user: ContributorProfile }> {
+  return apiFetch<{ user: ContributorProfile }>("/api/v1/auth/cookie/demo/", {
+    method: "POST",
+    skipRefresh: true,
+  });
+}
+
 export async function logoutSession(): Promise<void> {
   try {
     await apiFetch<{ logged_out: boolean }>("/api/v1/auth/cookie/logout/", {

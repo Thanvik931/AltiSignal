@@ -100,6 +100,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
+        "apps.accounts.permissions.DenyDemoMutations",
     ],
     "NUM_PROXIES": env.int("NUM_PROXIES", default=1),
     "DEFAULT_THROTTLE_CLASSES": [
@@ -189,6 +190,7 @@ USE_OLLAMA = env.bool("USE_OLLAMA", default=False)
 OLLAMA_URL = env("OLLAMA_URL", default="http://host.docker.internal:11434")
 OLLAMA_MODEL = env("OLLAMA_MODEL", default="qwen2.5:7b")
 ALERT_WEBHOOK_URL = env("ALERT_WEBHOOK_URL", default="")
+ENABLE_DEMO_LOGIN = env.bool("ENABLE_DEMO_LOGIN", default=True)
 
 # GDAL/GEOS paths (auto-detected in Docker)
 # If running locally on Windows, uncomment and adjust:

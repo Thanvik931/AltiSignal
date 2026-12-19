@@ -9,13 +9,14 @@ import { AuthShell } from "@/components/ui/AuthShell";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isAuthenticated, isLoading } = useAuth();
+  const { login, demoLogin, isAuthenticated, isLoading } = useAuth();
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDemoSubmitting, setIsDemoSubmitting] = useState(false);
 
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -62,6 +63,19 @@ export default function LoginPage() {
       }
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleDemoAccess() {
+    setError(null);
+    setIsDemoSubmitting(true);
+    try {
+      await demoLogin();
+      router.push("/map");
+    } catch {
+      setError("Read-only demo is currently unavailable. Please sign in or register.");
+    } finally {
+      setIsDemoSubmitting(false);
     }
   }
 
@@ -150,11 +164,31 @@ export default function LoginPage() {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isDemoSubmitting}
           className="mt-2 min-h-[46px] w-full rounded-lg bg-signalCyan px-4 py-2.5 font-headline text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting ? "Authenticating..." : "Sign In to Flight Deck"}
         </button>
+
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-[#d9d5cc] dark:border-darkBorder" />
+          <span className="mx-3 font-mono text-[10px] uppercase tracking-widest text-slate-500">
+            or
+          </span>
+          <div className="flex-grow border-t border-[#d9d5cc] dark:border-darkBorder" />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDemoAccess}
+          disabled={isSubmitting || isDemoSubmitting}
+          className="min-h-[44px] w-full rounded-lg border border-signalCyan/50 bg-signalCyan/10 px-4 py-2.5 font-headline text-xs font-semibold uppercase tracking-wider text-sky-700 transition hover:bg-signalCyan/20 disabled:cursor-not-allowed disabled:opacity-60 dark:text-signalCyan"
+        >
+          {isDemoSubmitting ? "Starting Demo..." : "Explore Read-Only Demo"}
+        </button>
+        <p className="text-center font-mono text-[10px] text-slate-500 dark:text-slate-400">
+          View-only access to map, airspace zones, and route risk. No data uploads or edits.
+        </p>
 
         <p className="pt-2 text-center text-xs text-slate-600 dark:text-slate-400">
           New operator?{" "}
