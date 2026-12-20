@@ -46,7 +46,7 @@ jobs:
       - name: Check migrations & migrate
         run: cd backend && python manage.py makemigrations --check --dry-run && python manage.py migrate --no-input
       - name: Lint backend & audit dependencies
-        run: cd backend && ruff check --select F,E9 . && pip install pip-audit && pip-audit --desc
+        run: cd backend && ruff check --select F,E9 . && pip install --upgrade "setuptools>=84.1.0" pip-audit && pip-audit --desc
       - name: Run pytest suite
         run: cd backend && pytest --tb=short -q
 
