@@ -1,5 +1,7 @@
 # AltiSignal
 
+**Status: prototype, tested on simulated data.**
+
 > **Altitude-Aware 4G/5G Coverage Mapping, Pre-Flight Mission Briefs & Link-Loss Prediction for Drone Operations**
 
 [![CI](https://github.com/Thanvik931/AltiSignal/actions/workflows/ci.yml/badge.svg)](https://github.com/Thanvik931/AltiSignal/actions/workflows/ci.yml)
@@ -7,7 +9,7 @@
 ![Security](https://img.shields.io/badge/Auth-HttpOnly%20JWT%20Cookies%20%2B%20EncryptedPrefs-00E676)
 
 <p align="center">
-  <img src="frontend/public/images/hero-drone-rf.jpg" alt="AltiSignal 3D Aerial RF Coverage Grid" width="760" />
+  <img src="docs/map-preview.jpg" alt="AltiSignal H3 Coverage Map Preview" width="760" />
 </p>
 
 ## Why AltiSignal?
