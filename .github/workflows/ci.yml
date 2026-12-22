@@ -131,6 +131,9 @@ jobs:
           gradle-version: "8.7"
       - name: Run Room migration instrumentation tests on API 30 emulator
         uses: reactivecircus/android-emulator-runner@v2.32.0
+        env:
+          ANDROID_USER_HOME: /home/runner/.android
+          ANDROID_AVD_HOME: /home/runner/.android/avd
         with:
           api-level: 30
           arch: x86_64
