@@ -124,6 +124,9 @@ class Measurement(models.Model):
     )
 
     # 5G NSA / SA secondary carrier metadata (Phase 3 — nullable for backwards compatibility)
+    # Derivation note: `connection_mode` is inferred client-side from visible CellInfo entries
+    # (LTE+NR -> "NSA", NR only -> "SA", LTE only -> "LTE", otherwise -> "unknown") and may
+    # be inaccurate on some devices or carriers (e.g. cached neighbour NR cells or OEM quirks).
     # Open modelling question: H3 aggregation and ML features still consume only the primary
     # rsrp/rsrq/sinr fields; deciding whether NSA models should treat the LTE anchor or NR
     # secondary as primary is deferred until real-world NSA flight telemetry is collected.

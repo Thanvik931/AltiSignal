@@ -395,3 +395,58 @@ class TestFiveGNsaFields:
         m = Measurement.objects.order_by("-id").first()
         assert m.connection_mode == "SA"
         assert m.nr_band == "n78"
+
+    def test_lte_only_payload_stores_lte_mode_and_null_nr_fields(self, auth_client):
+        from apps.measurements.models import Measurement
+
+        reading = {
+            **VALID_READING,
+            "timestamp": "2026-11-22T10:07:00Z",
+            "connection_mode": "LTE",
+        }
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        m = Measurement.objects.order_by("-id").first()
+        assert m.connection_mode == "LTE"
+        assert m.nr_rsrp is None
+        assert m.nr_rsrq is None
+        assert m.nr_sinr is None
+
+    def test_invalid_connection_mode_is_nulled_and_reading_kept(self, auth_client):
+        from apps.measurements.models import Measurement
+
+        reading = {
+            **VALID_READING,
+            "timestamp": "2026-11-22T10:08:00Z",
+            "connection_mode": "5G_INVALID",
+        }
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        assert response.data["accepted"] == 1
+        m = Measurement.objects.order_by("-id").first()
+        assert m.connection_mode is None
+        assert m.rsrp == pytest.approx(VALID_READING["rsrp"])
+
+    def test_out_of_range_nr_metrics_are_nulled_and_reading_kept(self, auth_client):
+        from apps.measurements.models import Measurement
+
+        reading = {
+            **VALID_READING,
+            "timestamp": "2026-11-22T10:09:00Z",
+            "nr_rsrp": -10.0,   # out of [-140, -40] -> nulled
+            "nr_rsrq": 5.0,     # out of [-40, 0] -> nulled
+            "nr_sinr": 99.0,    # out of [-30, 50] -> nulled
+            "nr_pci": 210,
+            "nr_band": "n78",
+            "connection_mode": "NSA",
+        }
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        assert response.data["accepted"] == 1
+        m = Measurement.objects.order_by("-id").first()
+        assert m.nr_rsrp is None
+        assert m.nr_rsrq is None
+        assert m.nr_sinr is None
+        assert m.nr_pci == 210
+        assert m.nr_band == "n78"
+        assert m.connection_mode == "NSA"

@@ -55,6 +55,29 @@ class MeasurementSerializer(serializers.ModelSerializer):
                         cleaned[field_name] = None
                         nulled += 1
             self._nulled_pressure_count = nulled
+
+            nr_ranges = {
+                "nr_rsrp": (-140.0, -40.0),
+                "nr_rsrq": (-40.0, 0.0),
+                "nr_sinr": (-30.0, 50.0),
+            }
+            for field_name, (lo, hi) in nr_ranges.items():
+                if field_name in cleaned and cleaned[field_name] is not None:
+                    raw_val = cleaned[field_name]
+                    try:
+                        if isinstance(raw_val, bool):
+                            raise ValueError("bool is not a valid RF value")
+                        num = float(raw_val)
+                        if not math.isfinite(num) or not (lo <= num <= hi):
+                            raise ValueError(f"{field_name} out of [{lo}, {hi}]")
+                    except (TypeError, ValueError):
+                        cleaned[field_name] = None
+
+            if "connection_mode" in cleaned and cleaned["connection_mode"] is not None:
+                mode = cleaned["connection_mode"]
+                if not isinstance(mode, str) or mode not in {"LTE", "NSA", "SA", "unknown"}:
+                    cleaned["connection_mode"] = None
+
             return super().to_internal_value(cleaned)
         self._nulled_pressure_count = 0
         return super().to_internal_value(data)
