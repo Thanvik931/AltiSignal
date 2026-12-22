@@ -98,6 +98,101 @@ class TestMeasurementBatch:
         m = Measurement.objects.last()
         assert m.contributor == contributor
 
+    def test_old_payload_without_pressure_fields_still_works(self, auth_client):
+        from django.utils import timezone
+        from apps.measurements.models import Measurement
+
+        reading = {**VALID_READING, "timestamp": timezone.now().isoformat()}
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        m = Measurement.objects.last()
+        assert m.raw_pressure_hpa is None
+        assert m.reference_pressure_hpa is None
+
+    def test_valid_pressure_fields_stored(self, auth_client):
+        from django.utils import timezone
+        from apps.measurements.models import Measurement
+
+        reading = {
+            **VALID_READING,
+            "timestamp": timezone.now().isoformat(),
+            "raw_pressure_hpa": 942.5,
+            "reference_pressure_hpa": 950.0,
+        }
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        m = Measurement.objects.last()
+        assert m.raw_pressure_hpa == pytest.approx(942.5)
+        assert m.reference_pressure_hpa == pytest.approx(950.0)
+
+    def test_invalid_pressure_fields_nulled_individually_and_logged(self, auth_client, caplog):
+        import logging
+        from django.utils import timezone
+        from apps.measurements.models import Measurement
+
+        reading = {
+            **VALID_READING,
+            "timestamp": timezone.now().isoformat(),
+            "raw_pressure_hpa": 1250.0,       # out of [300, 1100] -> nulled
+            "reference_pressure_hpa": 950.0,  # valid -> kept
+        }
+        with caplog.at_level(logging.INFO):
+            response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        assert response.data["accepted"] == 1
+        m = Measurement.objects.last()
+        assert m.raw_pressure_hpa is None
+        assert m.reference_pressure_hpa == pytest.approx(950.0)
+        assert "Nulled 1 out-of-range or invalid pressure field(s)" in caplog.text
+
+
+@pytest.mark.django_db
+def test_recompute_altitudes_from_pressure_skips_missing_and_allows_negative(contributor):
+    from django.contrib.gis.geos import Point
+    from django.utils import timezone
+    from apps.measurements.models import Measurement
+    from apps.measurements.pressure_utils import barometric_altitude_m, recompute_altitudes_from_pressure
+
+    # Known pressure pairs matching Android SensorManager.getAltitude: 44330 * (1 - (p/p0)^(1/5.255))
+    assert barometric_altitude_m(1013.25, 1013.25) == pytest.approx(0.0, abs=1e-6)
+    assert barometric_altitude_m(1001.29, 1013.25) == pytest.approx(100.04, abs=0.5)
+    assert barometric_altitude_m(898.75, 1013.25) == pytest.approx(1000.0, abs=1.0)
+    # Higher raw pressure than reference -> negative relative altitude (preserved unless clamped)
+    neg_alt = barometric_altitude_m(955.0, 950.0, clamp_non_negative=False)
+    assert neg_alt < 0.0
+    assert neg_alt == pytest.approx(44330.0 * (1.0 - (955.0 / 950.0) ** (1.0 / 5.255)), abs=1e-4)
+    assert barometric_altitude_m(955.0, 950.0, clamp_non_negative=True) == 0.0
+
+    m_valid = Measurement.objects.create(
+        contributor=contributor,
+        timestamp=timezone.now(),
+        location=Point(78.35, 17.44, srid=4326),
+        altitude=0.0,
+        altitude_band="0",
+        raw_pressure_hpa=942.5,
+        reference_pressure_hpa=950.0,
+        rsrp=-88.0,
+    )
+    m_missing = Measurement.objects.create(
+        contributor=contributor,
+        timestamp=timezone.now(),
+        location=Point(78.35, 17.44, srid=4326),
+        altitude=45.0,
+        altitude_band="60",
+        raw_pressure_hpa=None,
+        reference_pressure_hpa=950.0,
+        rsrp=-88.0,
+    )
+
+    summary = recompute_altitudes_from_pressure(dry_run=False)
+    assert summary["updated"] == 1
+    assert summary["skipped"] == 1
+    m_valid.refresh_from_db()
+    m_missing.refresh_from_db()
+    assert m_valid.altitude > 60.0
+    assert m_valid.altitude_band == "60"
+    assert m_missing.altitude == pytest.approx(45.0)
+
     def test_altitude_band_auto_classified(self, auth_client):
         from apps.measurements.models import Measurement
         reading_no_band = {**VALID_READING, "altitude": 62.0}

@@ -77,12 +77,15 @@ class MeasurementBatchView(APIView):
         valid_items = []
         errors = []
         seen_keys = set()
+        nulled_pressure_fields = 0
 
         for idx, raw_item in enumerate(raw_readings):
             item_ser = MeasurementSerializer(data=raw_item)
             if not item_ser.is_valid():
+                nulled_pressure_fields += getattr(item_ser, "_nulled_pressure_count", 0)
                 errors.append({"index": idx, "errors": item_ser.errors})
                 continue
+            nulled_pressure_fields += getattr(item_ser, "_nulled_pressure_count", 0)
             data = item_ser.validated_data
             loc = data.get("location")
             h3_index = latlng_to_cell(loc.y, loc.x, resolution) if loc else ""
@@ -97,6 +100,12 @@ class MeasurementBatchView(APIView):
                 continue
             seen_keys.add(dedup_key)
             valid_items.append((h3_index, data))
+
+        if nulled_pressure_fields:
+            logger.info(
+                "Nulled %d out-of-range or invalid pressure field(s) in measurement batch.",
+                nulled_pressure_fields,
+            )
 
         if not valid_items:
             return Response(

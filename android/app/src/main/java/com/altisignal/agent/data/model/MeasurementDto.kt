@@ -10,6 +10,10 @@ data class MeasurementUploadDto(
     val altitude: Double,
     @SerializedName("altitude_band")
     val altitudeBand: String,
+    @SerializedName("raw_pressure_hpa")
+    val rawPressureHpa: Double? = null,
+    @SerializedName("reference_pressure_hpa")
+    val referencePressureHpa: Double? = null,
     val rsrp: Double,
     val rsrq: Double?,
     val sinr: Double?,
@@ -47,6 +51,8 @@ fun MeasurementEntity.toUploadDto(): MeasurementUploadDto {
         latitude = latitude,
         altitude = altitude,
         altitudeBand = altitudeBand,
+        rawPressureHpa = rawPressureHpa,
+        referencePressureHpa = referencePressureHpa,
         rsrp = rsrp,
         rsrq = rsrq,
         sinr = sinr,

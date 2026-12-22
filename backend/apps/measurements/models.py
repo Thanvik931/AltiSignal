@@ -61,6 +61,16 @@ class Measurement(models.Model):
         choices=AltitudeBand.choices,
         db_index=True,
     )
+    raw_pressure_hpa = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Raw TYPE_PRESSURE reading in hPa (plausible range 300–1100).",
+    )
+    reference_pressure_hpa = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Launch ground reference pressure in hPa (plausible range 300–1100).",
+    )
 
     # Cellular metrics
     rsrp = models.FloatField(

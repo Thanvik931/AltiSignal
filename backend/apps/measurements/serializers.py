@@ -29,10 +29,32 @@ class MeasurementSerializer(serializers.ModelSerializer):
         model = Measurement
         fields = [
             "id", "timestamp", "longitude", "latitude", "altitude", "altitude_band",
+            "raw_pressure_hpa", "reference_pressure_hpa",
             "rsrp", "rsrq", "sinr", "cell_id", "pci", "band", "network_type",
             "device_model", "operator", "h3_index", "created_at",
         ]
         read_only_fields = ["id", "h3_index", "created_at"]
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            cleaned = dict(data)
+            nulled = 0
+            for field_name in ("raw_pressure_hpa", "reference_pressure_hpa"):
+                if field_name in cleaned and cleaned[field_name] is not None:
+                    raw_val = cleaned[field_name]
+                    try:
+                        if isinstance(raw_val, bool):
+                            raise ValueError("bool is not a valid pressure")
+                        num = float(raw_val)
+                        if not math.isfinite(num) or not (300.0 <= num <= 1100.0):
+                            raise ValueError("pressure out of [300, 1100] hPa")
+                    except (TypeError, ValueError):
+                        cleaned[field_name] = None
+                        nulled += 1
+            self._nulled_pressure_count = nulled
+            return super().to_internal_value(cleaned)
+        self._nulled_pressure_count = 0
+        return super().to_internal_value(data)
 
     def validate_rsrp(self, value):
         if not math.isfinite(value) or not (-140.0 <= value <= -40.0):
@@ -130,6 +152,7 @@ class MeasurementReadSerializer(GeoFeatureModelSerializer):
         geo_field = "location"
         fields = [
             "id", "timestamp", "altitude", "altitude_band",
+            "raw_pressure_hpa", "reference_pressure_hpa",
             "rsrp", "rsrq", "sinr", "h3_index",
         ]
 

@@ -29,6 +29,8 @@ data class MeasurementEntity(
     val latitude: Double,
     val altitude: Double,
     val altitudeBand: String, // "0", "30", "60", "90", "120"
+    val rawPressureHpa: Double? = null,
+    val referencePressureHpa: Double? = null,
     val rsrp: Double,
     val rsrq: Double?,
     val sinr: Double?,

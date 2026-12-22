@@ -112,6 +112,8 @@ class RecordingService : Service() {
                         val rf = telephonyCollector.collect()
                         val fix = locationCollector.currentFix.value
                         val baroAltitude = barometerCollector.getRelativeAltitudeMeters()
+                        val rawPressureHpa = barometerCollector.getCurrentPressureHpa()
+                        val referencePressureHpa = barometerCollector.getReferencePressureHpa()
 
                         if (rf != null && fix != null) {
                             if (groundGpsAltitudeM == null) {
@@ -131,6 +133,8 @@ class RecordingService : Service() {
                                 latitude = fix.latitude,
                                 altitude = finalAltitude,
                                 altitudeBand = band,
+                                rawPressureHpa = rawPressureHpa,
+                                referencePressureHpa = referencePressureHpa,
                                 rsrp = rf.rsrp,
                                 rsrq = rf.rsrq,
                                 sinr = rf.sinr,
