@@ -55,6 +55,12 @@ class BarometerCollector(context: Context) : SensorEventListener {
         groundReferencePressureHpa = null
     }
 
+    /** Returns the latest raw TYPE_PRESSURE reading in hPa, or null if unavailable. */
+    fun getCurrentPressureHpa(): Double? = _currentPressureHpa.value?.toDouble()
+
+    /** Returns the launch ground reference pressure in hPa, or null if not calibrated. */
+    fun getReferencePressureHpa(): Double? = groundReferencePressureHpa?.toDouble()
+
     /**
      * Returns height in metres above the ground reference, or null if no
      * barometer reading is available yet.

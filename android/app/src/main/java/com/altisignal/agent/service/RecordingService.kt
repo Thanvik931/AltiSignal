@@ -108,10 +108,13 @@ class RecordingService : Service() {
 
             try {
                 while (isActive && _isRecording.value) {
+                    val iterationStartMs = android.os.SystemClock.elapsedRealtime()
                     try {
                         val rf = telephonyCollector.collect()
                         val fix = locationCollector.currentFix.value
                         val baroAltitude = barometerCollector.getRelativeAltitudeMeters()
+                        val rawPressureHpa = barometerCollector.getCurrentPressureHpa()
+                        val referencePressureHpa = barometerCollector.getReferencePressureHpa()
 
                         if (rf != null && fix != null) {
                             if (groundGpsAltitudeM == null) {
@@ -131,6 +134,8 @@ class RecordingService : Service() {
                                 latitude = fix.latitude,
                                 altitude = finalAltitude,
                                 altitudeBand = band,
+                                rawPressureHpa = rawPressureHpa,
+                                referencePressureHpa = referencePressureHpa,
                                 rsrp = rf.rsrp,
                                 rsrq = rf.rsrq,
                                 sinr = rf.sinr,
@@ -139,7 +144,16 @@ class RecordingService : Service() {
                                 band = rf.band,
                                 networkType = rf.networkType,
                                 deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
-                                operator = rf.operator
+                                operator = rf.operator,
+                                cellInfoTimestamp = rf.cellInfoTimestampMs,
+                                wasRefreshed = rf.wasRefreshed,
+                                isRegistered = rf.isRegistered,
+                                nrRsrp = rf.nrRsrp,
+                                nrRsrq = rf.nrRsrq,
+                                nrSinr = rf.nrSinr,
+                                nrPci = rf.nrPci,
+                                nrBand = rf.nrBand,
+                                connectionMode = rf.connectionMode
                             )
 
                             dao.insert(entity)
@@ -155,7 +169,13 @@ class RecordingService : Service() {
                         Log.e("RecordingService", "Error capturing telemetry sample", e)
                     }
 
-                    delay(1000L)
+                    val remainingDelayMs = computeRemainingDelayMs(
+                        iterationStartMs = iterationStartMs,
+                        iterationEndMs = android.os.SystemClock.elapsedRealtime()
+                    )
+                    if (remainingDelayMs > 0L) {
+                        delay(remainingDelayMs)
+                    }
                 }
             } finally {
                 _isRecording.value = false
@@ -272,6 +292,17 @@ class RecordingService : Service() {
                 action = ACTION_STOP
             }
             context.startService(intent)
+        }
+
+        const val SAMPLE_PERIOD_MS = 1000L
+
+        internal fun computeRemainingDelayMs(
+            iterationStartMs: Long,
+            iterationEndMs: Long,
+            periodMs: Long = SAMPLE_PERIOD_MS
+        ): Long {
+            val elapsedMs = (iterationEndMs - iterationStartMs).coerceAtLeast(0L)
+            return (periodMs - elapsedMs).coerceAtLeast(0L)
         }
 
         fun calibrateGround(context: Context) {

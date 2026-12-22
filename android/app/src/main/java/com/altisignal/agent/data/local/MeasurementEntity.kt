@@ -29,6 +29,8 @@ data class MeasurementEntity(
     val latitude: Double,
     val altitude: Double,
     val altitudeBand: String, // "0", "30", "60", "90", "120"
+    val rawPressureHpa: Double? = null,
+    val referencePressureHpa: Double? = null,
     val rsrp: Double,
     val rsrq: Double?,
     val sinr: Double?,
@@ -38,6 +40,15 @@ data class MeasurementEntity(
     val networkType: String,
     val deviceModel: String,
     val operator: String,
+    val cellInfoTimestamp: Long? = null,
+    val wasRefreshed: Boolean? = null,
+    val isRegistered: Boolean? = null,
+    val nrRsrp: Double? = null,
+    val nrRsrq: Double? = null,
+    val nrSinr: Double? = null,
+    val nrPci: Int? = null,
+    val nrBand: String? = null,
+    val connectionMode: String? = null,
     val isUploaded: Boolean = false,
     val uploadAttempts: Int = 0
 )

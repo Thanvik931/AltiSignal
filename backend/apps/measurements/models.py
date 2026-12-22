@@ -61,6 +61,16 @@ class Measurement(models.Model):
         choices=AltitudeBand.choices,
         db_index=True,
     )
+    raw_pressure_hpa = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Raw TYPE_PRESSURE reading in hPa (plausible range 300–1100).",
+    )
+    reference_pressure_hpa = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Launch ground reference pressure in hPa (plausible range 300–1100).",
+    )
 
     # Cellular metrics
     rsrp = models.FloatField(
@@ -95,6 +105,49 @@ class Measurement(models.Model):
     # Device metadata
     device_model = models.CharField(max_length=100, blank=True)
     operator = models.CharField(max_length=50, blank=True)
+
+    # CellInfo freshness metadata (Phase 2 — nullable for backwards compatibility)
+    cell_info_timestamp = models.BigIntegerField(
+        null=True,
+        blank=True,
+        help_text="CellInfo hardware timestamp in milliseconds since boot (timestampMillis on API 30+, timeStamp/1e6 on older APIs).",
+    )
+    was_refreshed = models.BooleanField(
+        null=True,
+        blank=True,
+        help_text="True only when API 29+ requestCellInfoUpdate() callback supplied a fresh snapshot.",
+    )
+    is_registered = models.BooleanField(
+        null=True,
+        blank=True,
+        help_text="Whether the chosen cell was marked registered (CellInfo.isRegistered).",
+    )
+
+    # 5G NSA / SA secondary carrier metadata (Phase 3 — nullable for backwards compatibility)
+    # Derivation note: `connection_mode` is inferred client-side from visible CellInfo entries
+    # (LTE+NR -> "NSA", NR only -> "SA", LTE only -> "LTE", otherwise -> "unknown") and may
+    # be inaccurate on some devices or carriers (e.g. cached neighbour NR cells or OEM quirks).
+    # Open modelling question: H3 aggregation and ML features still consume only the primary
+    # rsrp/rsrq/sinr fields; deciding whether NSA models should treat the LTE anchor or NR
+    # secondary as primary is deferred until real-world NSA flight telemetry is collected.
+    CONNECTION_MODES = [
+        ("LTE", "LTE"),
+        ("NSA", "NSA"),
+        ("SA", "SA"),
+        ("unknown", "unknown"),
+    ]
+    nr_rsrp = models.FloatField(null=True, blank=True, help_text="Secondary NR SS-RSRP in dBm (NSA/SA).")
+    nr_rsrq = models.FloatField(null=True, blank=True, help_text="Secondary NR SS-RSRQ in dB (NSA/SA).")
+    nr_sinr = models.FloatField(null=True, blank=True, help_text="Secondary NR SS-SINR in dB (NSA/SA).")
+    nr_pci = models.IntegerField(null=True, blank=True, help_text="NR Physical Cell ID (NSA/SA).")
+    nr_band = models.CharField(max_length=20, null=True, blank=True, help_text="NR band e.g. 'n78' (NSA/SA).")
+    connection_mode = models.CharField(
+        max_length=16,
+        choices=CONNECTION_MODES,
+        null=True,
+        blank=True,
+        help_text="Detected radio mode: LTE, NSA, SA, or unknown.",
+    )
 
     # H3 index (computed on save)
     h3_index = models.CharField(max_length=20, blank=True, db_index=True)

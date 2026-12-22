@@ -9,8 +9,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [MeasurementEntity::class],
-    version = 2,
-    exportSchema = false
+    version = 5,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
 
@@ -27,6 +27,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE measurements ADD COLUMN rawPressureHpa REAL")
+                db.execSQL("ALTER TABLE measurements ADD COLUMN referencePressureHpa REAL")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE measurements ADD COLUMN cellInfoTimestamp INTEGER")
+                db.execSQL("ALTER TABLE measurements ADD COLUMN wasRefreshed INTEGER")
+                db.execSQL("ALTER TABLE measurements ADD COLUMN isRegistered INTEGER")
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE measurements ADD COLUMN nrRsrp REAL")
+                db.execSQL("ALTER TABLE measurements ADD COLUMN nrRsrq REAL")
+                db.execSQL("ALTER TABLE measurements ADD COLUMN nrSinr REAL")
+                db.execSQL("ALTER TABLE measurements ADD COLUMN nrPci INTEGER")
+                db.execSQL("ALTER TABLE measurements ADD COLUMN nrBand TEXT")
+                db.execSQL("ALTER TABLE measurements ADD COLUMN connectionMode TEXT")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -34,7 +60,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "altisignal_buffer.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                 INSTANCE = instance
                 instance

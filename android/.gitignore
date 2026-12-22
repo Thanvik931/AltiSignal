@@ -48,6 +48,3 @@ obj/
 captures/
 .externalNativeBuild/
 .cxx/
-
-# Schemas exported by Room
-app/schemas/
