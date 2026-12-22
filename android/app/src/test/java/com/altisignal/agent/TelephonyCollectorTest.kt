@@ -194,4 +194,81 @@ class TelephonyCollectorTest {
 
         assertNull(collector.collect())
     }
+
+    @Test
+    fun lteOnly_setsConnectionModeLteAndLeavesNrNull() {
+        val lte = sampleMetric(rsrp = -86.0, cellId = "5001", isRegistered = true)
+        val fake = FakeCellInfoSource(
+            sdkInt = 34,
+            onRequestUpdate = { exec, onSuccess, _ -> exec.execute { onSuccess(listOf(lte)) } }
+        )
+        val collector = TelephonyCollector(fake, 500L, Executor { it.run() }, {})
+        val result = collector.collect()!!
+        assertEquals("LTE", result.connectionMode)
+        assertEquals("LTE", result.networkType)
+        assertNull(result.nrRsrp)
+        assertNull(result.nrBand)
+    }
+
+    @Test
+    fun nsa_bothLteAndNrPresent_keepsLteAnchorAndPopulatesNrSecondary() {
+        val lteAnchor = sampleMetric(rsrp = -89.0, cellId = "6001", isRegistered = true)
+        val nrSecondary = RfMetrics(
+            rsrp = -96.0,
+            rsrq = -11.0,
+            sinr = 8.0,
+            cellId = "77001",
+            pci = 311,
+            band = "n78",
+            networkType = "NR",
+            operator = "TestCarrier",
+            cellInfoTimestampMs = 500L,
+            isRegistered = false
+        )
+        val fake = FakeCellInfoSource(
+            sdkInt = 34,
+            onRequestUpdate = { exec, onSuccess, _ ->
+                exec.execute { onSuccess(listOf(nrSecondary, lteAnchor)) }
+            }
+        )
+        val collector = TelephonyCollector(fake, 500L, Executor { it.run() }, {})
+        val result = collector.collect()!!
+        assertEquals("NSA", result.connectionMode)
+        assertEquals("LTE", result.networkType)
+        assertEquals("6001", result.cellId)
+        assertEquals(-89.0, result.rsrp, 0.001)
+        assertEquals(-96.0, result.nrRsrp!!, 0.001)
+        assertEquals(-11.0, result.nrRsrq!!, 0.001)
+        assertEquals(8.0, result.nrSinr!!, 0.001)
+        assertEquals(311, result.nrPci)
+        assertEquals("n78", result.nrBand)
+    }
+
+    @Test
+    fun sa_nrOnly_setsConnectionModeSaAndPopulatesNrFields() {
+        val nrPrimary = RfMetrics(
+            rsrp = -84.0,
+            rsrq = -9.0,
+            sinr = 14.0,
+            cellId = "88001",
+            pci = 512,
+            band = "n78",
+            networkType = "NR",
+            operator = "TestCarrier",
+            cellInfoTimestampMs = 700L,
+            isRegistered = true
+        )
+        val fake = FakeCellInfoSource(
+            sdkInt = 34,
+            onRequestUpdate = { exec, onSuccess, _ -> exec.execute { onSuccess(listOf(nrPrimary)) } }
+        )
+        val collector = TelephonyCollector(fake, 500L, Executor { it.run() }, {})
+        val result = collector.collect()!!
+        assertEquals("SA", result.connectionMode)
+        assertEquals("NR", result.networkType)
+        assertEquals(-84.0, result.rsrp, 0.001)
+        assertEquals(-84.0, result.nrRsrp!!, 0.001)
+        assertEquals(512, result.nrPci)
+        assertEquals("n78", result.nrBand)
+    }
 }

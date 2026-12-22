@@ -43,6 +43,12 @@ data class MeasurementEntity(
     val cellInfoTimestamp: Long? = null,
     val wasRefreshed: Boolean? = null,
     val isRegistered: Boolean? = null,
+    val nrRsrp: Double? = null,
+    val nrRsrq: Double? = null,
+    val nrSinr: Double? = null,
+    val nrPci: Int? = null,
+    val nrBand: String? = null,
+    val connectionMode: String? = null,
     val isUploaded: Boolean = false,
     val uploadAttempts: Int = 0
 )

@@ -37,7 +37,13 @@ data class RfMetrics(
     val operator: String,
     val cellInfoTimestampMs: Long? = null,
     val wasRefreshed: Boolean = false,
-    val isRegistered: Boolean? = null
+    val isRegistered: Boolean? = null,
+    val nrRsrp: Double? = null,
+    val nrRsrq: Double? = null,
+    val nrSinr: Double? = null,
+    val nrPci: Int? = null,
+    val nrBand: String? = null,
+    val connectionMode: String? = null
 )
 
 /**
@@ -106,7 +112,10 @@ class TelephonyCollector internal constructor(
         val cellId: String,
         val pci: Int?,
         val band: String,
-        val networkType: String
+        val networkType: String,
+        val nrRsrp: Double?,
+        val nrPci: Int?,
+        val connectionMode: String?
     )
 
     fun stats(): CollectionStats = CollectionStats(
@@ -184,9 +193,54 @@ class TelephonyCollector internal constructor(
         return result
     }
 
+    /**
+     * Selects the primary serving cell and, in 5G NSA deployments where both an LTE
+     * anchor and an NR secondary cell are present, attaches the NR secondary metrics
+     * alongside the LTE anchor.
+     *
+     * Open modelling question: H3 aggregation and ML features continue to consume the
+     * single primary RSRP/RSRQ/SINR values; deciding whether NSA models should use the
+     * LTE anchor, NR secondary, or both is deferred until real-world NSA flight data exists.
+     */
     private fun selectPrimary(candidates: List<RfMetrics>): RfMetrics? {
         if (candidates.isEmpty()) return null
-        return candidates.firstOrNull { it.isRegistered == true } ?: candidates.first()
+
+        val lteCells = candidates.filter { it.networkType == "LTE" }
+        val nrCells = candidates.filter { it.networkType == "NR" }
+
+        return when {
+            lteCells.isNotEmpty() && nrCells.isNotEmpty() -> {
+                val anchor = lteCells.firstOrNull { it.isRegistered == true } ?: lteCells.first()
+                val nr = nrCells.firstOrNull { it.isRegistered == true } ?: nrCells.first()
+                anchor.copy(
+                    nrRsrp = nr.rsrp,
+                    nrRsrq = nr.rsrq,
+                    nrSinr = nr.sinr,
+                    nrPci = nr.pci,
+                    nrBand = nr.band,
+                    connectionMode = "NSA"
+                )
+            }
+            nrCells.isNotEmpty() -> {
+                val nr = nrCells.firstOrNull { it.isRegistered == true } ?: nrCells.first()
+                nr.copy(
+                    nrRsrp = nr.rsrp,
+                    nrRsrq = nr.rsrq,
+                    nrSinr = nr.sinr,
+                    nrPci = nr.pci,
+                    nrBand = nr.band,
+                    connectionMode = "SA"
+                )
+            }
+            lteCells.isNotEmpty() -> {
+                val lte = lteCells.firstOrNull { it.isRegistered == true } ?: lteCells.first()
+                lte.copy(connectionMode = "LTE")
+            }
+            else -> {
+                val generic = candidates.firstOrNull { it.isRegistered == true } ?: candidates.first()
+                generic.copy(connectionMode = "unknown")
+            }
+        }
     }
 
     private fun recordAndMaybeLog(metrics: RfMetrics) {
@@ -197,7 +251,10 @@ class TelephonyCollector internal constructor(
             cellId = metrics.cellId,
             pci = metrics.pci,
             band = metrics.band,
-            networkType = metrics.networkType
+            networkType = metrics.networkType,
+            nrRsrp = metrics.nrRsrp,
+            nrPci = metrics.nrPci,
+            connectionMode = metrics.connectionMode
         )
         val prev = lastSignature
         if (prev != null && prev == sig) {

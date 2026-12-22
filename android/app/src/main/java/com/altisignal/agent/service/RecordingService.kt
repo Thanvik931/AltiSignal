@@ -147,7 +147,13 @@ class RecordingService : Service() {
                                 operator = rf.operator,
                                 cellInfoTimestamp = rf.cellInfoTimestampMs,
                                 wasRefreshed = rf.wasRefreshed,
-                                isRegistered = rf.isRegistered
+                                isRegistered = rf.isRegistered,
+                                nrRsrp = rf.nrRsrp,
+                                nrRsrq = rf.nrRsrq,
+                                nrSinr = rf.nrSinr,
+                                nrPci = rf.nrPci,
+                                nrBand = rf.nrBand,
+                                connectionMode = rf.connectionMode
                             )
 
                             dao.insert(entity)

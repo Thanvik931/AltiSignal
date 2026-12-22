@@ -77,4 +77,40 @@ class AppDatabaseMigrationTest {
         assert(cursor.isNull(2))
         cursor.close()
     }
+
+    @Test
+    fun migrate4To5_addsNullableNsaColumns() {
+        helper.createDatabase("migration-test-4-5", 4).apply {
+            execSQL(
+                """
+                INSERT INTO measurements (
+                    ownerId, sessionId, timestamp, longitude, latitude, altitude,
+                    altitudeBand, rawPressureHpa, referencePressureHpa,
+                    rsrp, rsrq, sinr, cellId, pci, band,
+                    networkType, deviceModel, operator,
+                    cellInfoTimestamp, wasRefreshed, isRegistered,
+                    isUploaded, uploadAttempts
+                ) VALUES (
+                    1, 's4', '2026-12-22T00:00:00Z', 78.35, 17.44, 30.0,
+                    '30', 950.0, 953.5,
+                    -88.0, -10.0, 5.0, '123', 42, 'B40',
+                    'LTE', 'Pixel', 'Airtel',
+                    123456, 1, 1,
+                    0, 0
+                )
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate("migration-test-4-5", 5, true, AppDatabase.MIGRATION_4_5)
+        val cursor = db.query(
+            "SELECT nrRsrp, nrRsrq, nrSinr, nrPci, nrBand, connectionMode FROM measurements WHERE sessionId = 's4'"
+        )
+        assert(cursor.moveToFirst())
+        for (i in 0..5) {
+            assert(cursor.isNull(i))
+        }
+        cursor.close()
+    }
 }

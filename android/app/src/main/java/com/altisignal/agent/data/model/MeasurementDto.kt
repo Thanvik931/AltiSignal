@@ -31,7 +31,19 @@ data class MeasurementUploadDto(
     @SerializedName("was_refreshed")
     val wasRefreshed: Boolean? = null,
     @SerializedName("is_registered")
-    val isRegistered: Boolean? = null
+    val isRegistered: Boolean? = null,
+    @SerializedName("nr_rsrp")
+    val nrRsrp: Double? = null,
+    @SerializedName("nr_rsrq")
+    val nrRsrq: Double? = null,
+    @SerializedName("nr_sinr")
+    val nrSinr: Double? = null,
+    @SerializedName("nr_pci")
+    val nrPci: Int? = null,
+    @SerializedName("nr_band")
+    val nrBand: String? = null,
+    @SerializedName("connection_mode")
+    val connectionMode: String? = null
 )
 
 data class BatchUploadRequest(
@@ -70,6 +82,12 @@ fun MeasurementEntity.toUploadDto(): MeasurementUploadDto {
         operator = operator,
         cellInfoTimestamp = cellInfoTimestamp,
         wasRefreshed = wasRefreshed,
-        isRegistered = isRegistered
+        isRegistered = isRegistered,
+        nrRsrp = nrRsrp,
+        nrRsrq = nrRsrq,
+        nrSinr = nrSinr,
+        nrPci = nrPci,
+        nrBand = nrBand,
+        connectionMode = connectionMode
     )
 }

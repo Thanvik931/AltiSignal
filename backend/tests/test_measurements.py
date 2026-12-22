@@ -332,3 +332,66 @@ class TestCellInfoFreshness:
         assert m.cell_info_timestamp == 123456
         assert m.was_refreshed is False
         assert m.is_registered is False
+
+
+@pytest.mark.django_db
+class TestFiveGNsaFields:
+    url = "/api/v1/measurements/"
+
+    def test_old_payload_without_nsa_fields_still_accepted(self, auth_client):
+        from apps.measurements.models import Measurement
+
+        reading = {**VALID_READING, "timestamp": "2026-11-22T10:04:00Z"}
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        m = Measurement.objects.order_by("-id").first()
+        assert m.nr_rsrp is None
+        assert m.connection_mode is None
+
+    def test_nsa_payload_stores_lte_anchor_and_nr_secondary(self, auth_client):
+        from apps.measurements.models import Measurement
+
+        reading = {
+            **VALID_READING,
+            "timestamp": "2026-11-22T10:05:00Z",
+            "rsrp": -89.0,
+            "band": "B3",
+            "network_type": "LTE",
+            "nr_rsrp": -97.0,
+            "nr_rsrq": -11.0,
+            "nr_sinr": 7.5,
+            "nr_pci": 311,
+            "nr_band": "n78",
+            "connection_mode": "NSA",
+        }
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        m = Measurement.objects.order_by("-id").first()
+        assert m.rsrp == pytest.approx(-89.0)
+        assert m.network_type == "LTE"
+        assert m.nr_rsrp == pytest.approx(-97.0)
+        assert m.nr_rsrq == pytest.approx(-11.0)
+        assert m.nr_sinr == pytest.approx(7.5)
+        assert m.nr_pci == 311
+        assert m.nr_band == "n78"
+        assert m.connection_mode == "NSA"
+
+    def test_sa_payload_stores_sa_mode(self, auth_client):
+        from apps.measurements.models import Measurement
+
+        reading = {
+            **VALID_READING,
+            "timestamp": "2026-11-22T10:06:00Z",
+            "rsrp": -84.0,
+            "band": "n78",
+            "network_type": "NR",
+            "nr_rsrp": -84.0,
+            "nr_pci": 512,
+            "nr_band": "n78",
+            "connection_mode": "SA",
+        }
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        m = Measurement.objects.order_by("-id").first()
+        assert m.connection_mode == "SA"
+        assert m.nr_band == "n78"

@@ -33,6 +33,7 @@ class MeasurementSerializer(serializers.ModelSerializer):
             "rsrp", "rsrq", "sinr", "cell_id", "pci", "band", "network_type",
             "device_model", "operator",
             "cell_info_timestamp", "was_refreshed", "is_registered",
+            "nr_rsrp", "nr_rsrq", "nr_sinr", "nr_pci", "nr_band", "connection_mode",
             "h3_index", "created_at",
         ]
         read_only_fields = ["id", "h3_index", "created_at"]

@@ -121,7 +121,12 @@ Interactive OpenAPI docs are served at `/api/docs/` and `/api/redoc/`:
 - `POST /api/v1/auth/register/` — Create contributor account (`30/min` rate limit, atomic race-safe)
 - `POST /api/v1/auth/cookie/login/`, `/cookie/refresh/`, `/cookie/logout/` — Web authentication using `HttpOnly`, `SameSite=Lax` JWT cookies
 - `POST /api/v1/auth/token/`, `/token/refresh/` — Bearer JWT authentication for the Android collector
-- `POST /api/v1/measurements/` — Batch measurement ingestion (up to 1,000 readings per request; optional Phase 1–2 fields: `raw_pressure_hpa`, `reference_pressure_hpa`, `cell_info_timestamp`, `was_refreshed`, `is_registered`). Note: `cell_info_timestamp` is in milliseconds since device boot (`elapsedRealtime`), so it is only comparable within one device and one boot.
+- `POST /api/v1/measurements/` — Batch measurement ingestion (up to 1,000 readings per request).
+  - **Optional telemetry fidelity fields (backwards-compatible):**
+    - Phase 1 (barometer drift): `raw_pressure_hpa`, `reference_pressure_hpa` (validated to `300..1100` hPa; out-of-range values are nulled individually).
+    - Phase 2 (cell-info freshness): `cell_info_timestamp` (hardware timestamp in milliseconds since device boot / `elapsedRealtime` — only comparable within one device and one boot), `was_refreshed`, `is_registered`. Requires Android 10+ (API 29+) for `requestCellInfoUpdate()`; falls back to `allCellInfo` on older devices, OEM throttling, or timeout.
+    - Phase 3 (5G NSA): `nr_rsrp`, `nr_rsrq`, `nr_sinr`, `nr_pci`, `nr_band`, `connection_mode` (`LTE`, `NSA`, `SA`, `unknown`). **Open modelling question:** H3 aggregation and ML features still consume only the single primary signal (`rsrp`/`rsrq`/`sinr` from the LTE anchor in NSA mode); deciding whether to model LTE anchor, NR secondary, or both is deferred until real-world NSA flight data exists.
+  - See [`docs/measurement-fidelity-issues.md`](docs/measurement-fidelity-issues.md) for follow-up issue drafts.
 - `GET /api/v1/measurements/stream/` — Server-Sent Events (SSE) stream for live map updates
 - `GET /api/v1/cells/?bbox=&altitude=` — GeoJSON `FeatureCollection` of H3 cell statistics
 - `GET /api/v1/cells/gap/?bbox=&altitude=` — Ground-vs-altitude coverage gap cells

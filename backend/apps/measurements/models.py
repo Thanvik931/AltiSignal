@@ -123,6 +123,29 @@ class Measurement(models.Model):
         help_text="Whether the chosen cell was marked registered (CellInfo.isRegistered).",
     )
 
+    # 5G NSA / SA secondary carrier metadata (Phase 3 — nullable for backwards compatibility)
+    # Open modelling question: H3 aggregation and ML features still consume only the primary
+    # rsrp/rsrq/sinr fields; deciding whether NSA models should treat the LTE anchor or NR
+    # secondary as primary is deferred until real-world NSA flight telemetry is collected.
+    CONNECTION_MODES = [
+        ("LTE", "LTE"),
+        ("NSA", "NSA"),
+        ("SA", "SA"),
+        ("unknown", "unknown"),
+    ]
+    nr_rsrp = models.FloatField(null=True, blank=True, help_text="Secondary NR SS-RSRP in dBm (NSA/SA).")
+    nr_rsrq = models.FloatField(null=True, blank=True, help_text="Secondary NR SS-RSRQ in dB (NSA/SA).")
+    nr_sinr = models.FloatField(null=True, blank=True, help_text="Secondary NR SS-SINR in dB (NSA/SA).")
+    nr_pci = models.IntegerField(null=True, blank=True, help_text="NR Physical Cell ID (NSA/SA).")
+    nr_band = models.CharField(max_length=20, null=True, blank=True, help_text="NR band e.g. 'n78' (NSA/SA).")
+    connection_mode = models.CharField(
+        max_length=16,
+        choices=CONNECTION_MODES,
+        null=True,
+        blank=True,
+        help_text="Detected radio mode: LTE, NSA, SA, or unknown.",
+    )
+
     # H3 index (computed on save)
     h3_index = models.CharField(max_length=20, blank=True, db_index=True)
 
