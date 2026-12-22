@@ -121,7 +121,7 @@ Interactive OpenAPI docs are served at `/api/docs/` and `/api/redoc/`:
 - `POST /api/v1/auth/register/` — Create contributor account (`30/min` rate limit, atomic race-safe)
 - `POST /api/v1/auth/cookie/login/`, `/cookie/refresh/`, `/cookie/logout/` — Web authentication using `HttpOnly`, `SameSite=Lax` JWT cookies
 - `POST /api/v1/auth/token/`, `/token/refresh/` — Bearer JWT authentication for the Android collector
-- `POST /api/v1/measurements/` — Batch measurement ingestion (up to 1,000 readings per request)
+- `POST /api/v1/measurements/` — Batch measurement ingestion (up to 1,000 readings per request; optional Phase 1–2 fields: `raw_pressure_hpa`, `reference_pressure_hpa`, `cell_info_timestamp`, `was_refreshed`, `is_registered`). Note: `cell_info_timestamp` is in milliseconds since device boot (`elapsedRealtime`), so it is only comparable within one device and one boot.
 - `GET /api/v1/measurements/stream/` — Server-Sent Events (SSE) stream for live map updates
 - `GET /api/v1/cells/?bbox=&altitude=` — GeoJSON `FeatureCollection` of H3 cell statistics
 - `GET /api/v1/cells/gap/?bbox=&altitude=` — Ground-vs-altitude coverage gap cells

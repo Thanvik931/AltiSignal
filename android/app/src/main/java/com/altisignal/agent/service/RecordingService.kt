@@ -108,6 +108,7 @@ class RecordingService : Service() {
 
             try {
                 while (isActive && _isRecording.value) {
+                    val iterationStartMs = android.os.SystemClock.elapsedRealtime()
                     try {
                         val rf = telephonyCollector.collect()
                         val fix = locationCollector.currentFix.value
@@ -162,7 +163,13 @@ class RecordingService : Service() {
                         Log.e("RecordingService", "Error capturing telemetry sample", e)
                     }
 
-                    delay(1000L)
+                    val remainingDelayMs = computeRemainingDelayMs(
+                        iterationStartMs = iterationStartMs,
+                        iterationEndMs = android.os.SystemClock.elapsedRealtime()
+                    )
+                    if (remainingDelayMs > 0L) {
+                        delay(remainingDelayMs)
+                    }
                 }
             } finally {
                 _isRecording.value = false
@@ -279,6 +286,17 @@ class RecordingService : Service() {
                 action = ACTION_STOP
             }
             context.startService(intent)
+        }
+
+        const val SAMPLE_PERIOD_MS = 1000L
+
+        internal fun computeRemainingDelayMs(
+            iterationStartMs: Long,
+            iterationEndMs: Long,
+            periodMs: Long = SAMPLE_PERIOD_MS
+        ): Long {
+            val elapsedMs = (iterationEndMs - iterationStartMs).coerceAtLeast(0L)
+            return (periodMs - elapsedMs).coerceAtLeast(0L)
         }
 
         fun calibrateGround(context: Context) {

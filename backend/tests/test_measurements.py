@@ -314,3 +314,21 @@ class TestCellInfoFreshness:
         assert m.cell_info_timestamp == 987654321
         assert m.was_refreshed is True
         assert m.is_registered is True
+
+    def test_new_payload_stores_fallback_false_flags(self, auth_client):
+        from apps.measurements.models import Measurement
+
+        reading = {
+            **VALID_READING,
+            "timestamp": "2026-11-22T10:03:00Z",
+            "cell_info_timestamp": 123456,
+            "was_refreshed": False,
+            "is_registered": False,
+        }
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        assert response.data["accepted"] == 1
+        m = Measurement.objects.order_by("-id").first()
+        assert m.cell_info_timestamp == 123456
+        assert m.was_refreshed is False
+        assert m.is_registered is False
