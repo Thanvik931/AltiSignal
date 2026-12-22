@@ -47,4 +47,34 @@ class AppDatabaseMigrationTest {
         assert(cursor.isNull(1))
         cursor.close()
     }
+
+    @Test
+    fun migrate3To4_addsNullableCellFreshnessColumns() {
+        helper.createDatabase("migration-test-3-4", 3).apply {
+            execSQL(
+                """
+                INSERT INTO measurements (
+                    ownerId, sessionId, timestamp, longitude, latitude, altitude,
+                    altitudeBand, rawPressureHpa, referencePressureHpa,
+                    rsrp, rsrq, sinr, cellId, pci, band,
+                    networkType, deviceModel, operator, isUploaded, uploadAttempts
+                ) VALUES (
+                    1, 's3', '2026-12-22T00:00:00Z', 78.35, 17.44, 30.0,
+                    '30', 950.0, 953.5,
+                    -88.0, -10.0, 5.0, '123', 42, 'B40',
+                    'LTE', 'Pixel', 'Airtel', 0, 0
+                )
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate("migration-test-3-4", 4, true, AppDatabase.MIGRATION_3_4)
+        val cursor = db.query("SELECT cellInfoTimestamp, wasRefreshed, isRegistered FROM measurements WHERE sessionId = 's3'")
+        assert(cursor.moveToFirst())
+        assert(cursor.isNull(0))
+        assert(cursor.isNull(1))
+        assert(cursor.isNull(2))
+        cursor.close()
+    }
 }

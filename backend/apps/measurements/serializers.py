@@ -31,7 +31,9 @@ class MeasurementSerializer(serializers.ModelSerializer):
             "id", "timestamp", "longitude", "latitude", "altitude", "altitude_band",
             "raw_pressure_hpa", "reference_pressure_hpa",
             "rsrp", "rsrq", "sinr", "cell_id", "pci", "band", "network_type",
-            "device_model", "operator", "h3_index", "created_at",
+            "device_model", "operator",
+            "cell_info_timestamp", "was_refreshed", "is_registered",
+            "h3_index", "created_at",
         ]
         read_only_fields = ["id", "h3_index", "created_at"]
 

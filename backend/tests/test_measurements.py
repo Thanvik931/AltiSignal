@@ -279,3 +279,38 @@ class TestRouteRisk:
         }
         response = auth_client.post(self.url, payload, format="json")
         assert response.status_code == 400
+
+
+@pytest.mark.django_db
+class TestCellInfoFreshness:
+    url = "/api/v1/measurements/"
+
+    def test_old_payload_without_cell_freshness_fields_still_accepted(self, auth_client):
+        from apps.measurements.models import Measurement
+
+        reading = {**VALID_READING, "timestamp": "2026-11-22T10:01:00Z"}
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        assert response.data["accepted"] == 1
+        m = Measurement.objects.order_by("-id").first()
+        assert m.cell_info_timestamp is None
+        assert m.was_refreshed is None
+        assert m.is_registered is None
+
+    def test_new_payload_stores_cell_freshness_fields(self, auth_client):
+        from apps.measurements.models import Measurement
+
+        reading = {
+            **VALID_READING,
+            "timestamp": "2026-11-22T10:02:00Z",
+            "cell_info_timestamp": 987654321,
+            "was_refreshed": True,
+            "is_registered": True,
+        }
+        response = auth_client.post(self.url, {"readings": [reading]}, format="json")
+        assert response.status_code == 201
+        assert response.data["accepted"] == 1
+        m = Measurement.objects.order_by("-id").first()
+        assert m.cell_info_timestamp == 987654321
+        assert m.was_refreshed is True
+        assert m.is_registered is True

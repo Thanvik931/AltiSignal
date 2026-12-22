@@ -143,7 +143,10 @@ class RecordingService : Service() {
                                 band = rf.band,
                                 networkType = rf.networkType,
                                 deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
-                                operator = rf.operator
+                                operator = rf.operator,
+                                cellInfoTimestamp = rf.cellInfoTimestampMs,
+                                wasRefreshed = rf.wasRefreshed,
+                                isRegistered = rf.isRegistered
                             )
 
                             dao.insert(entity)

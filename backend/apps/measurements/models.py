@@ -106,6 +106,23 @@ class Measurement(models.Model):
     device_model = models.CharField(max_length=100, blank=True)
     operator = models.CharField(max_length=50, blank=True)
 
+    # CellInfo freshness metadata (Phase 2 — nullable for backwards compatibility)
+    cell_info_timestamp = models.BigIntegerField(
+        null=True,
+        blank=True,
+        help_text="CellInfo hardware timestamp in milliseconds since boot (timestampMillis on API 30+, timeStamp/1e6 on older APIs).",
+    )
+    was_refreshed = models.BooleanField(
+        null=True,
+        blank=True,
+        help_text="True only when API 29+ requestCellInfoUpdate() callback supplied a fresh snapshot.",
+    )
+    is_registered = models.BooleanField(
+        null=True,
+        blank=True,
+        help_text="Whether the chosen cell was marked registered (CellInfo.isRegistered).",
+    )
+
     # H3 index (computed on save)
     h3_index = models.CharField(max_length=20, blank=True, db_index=True)
 

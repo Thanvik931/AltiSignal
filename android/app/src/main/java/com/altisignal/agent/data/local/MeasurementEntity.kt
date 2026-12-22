@@ -40,6 +40,9 @@ data class MeasurementEntity(
     val networkType: String,
     val deviceModel: String,
     val operator: String,
+    val cellInfoTimestamp: Long? = null,
+    val wasRefreshed: Boolean? = null,
+    val isRegistered: Boolean? = null,
     val isUploaded: Boolean = false,
     val uploadAttempts: Int = 0
 )

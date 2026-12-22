@@ -25,7 +25,13 @@ data class MeasurementUploadDto(
     val networkType: String,
     @SerializedName("device_model")
     val deviceModel: String,
-    val operator: String
+    val operator: String,
+    @SerializedName("cell_info_timestamp")
+    val cellInfoTimestamp: Long? = null,
+    @SerializedName("was_refreshed")
+    val wasRefreshed: Boolean? = null,
+    @SerializedName("is_registered")
+    val isRegistered: Boolean? = null
 )
 
 data class BatchUploadRequest(
@@ -61,6 +67,9 @@ fun MeasurementEntity.toUploadDto(): MeasurementUploadDto {
         band = band,
         networkType = networkType,
         deviceModel = deviceModel,
-        operator = operator
+        operator = operator,
+        cellInfoTimestamp = cellInfoTimestamp,
+        wasRefreshed = wasRefreshed,
+        isRegistered = isRegistered
     )
 }

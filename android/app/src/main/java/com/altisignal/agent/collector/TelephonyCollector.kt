@@ -9,9 +9,22 @@ import android.telephony.CellInfoNr
 import android.telephony.CellSignalStrengthLte
 import android.telephony.CellSignalStrengthNr
 import android.telephony.TelephonyManager
+import android.util.Log
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Snapshot of the RF metrics captured from the cellular modem.
+ *
+ * @property cellInfoTimestampMs CellInfo hardware timestamp in milliseconds since boot
+ *   (`CellInfo.timestampMillis` on API 30+, `CellInfo.timeStamp / 1_000_000L` on older APIs).
+ * @property wasRefreshed True only when the API 29+ `requestCellInfoUpdate` callback produced this reading.
+ * @property isRegistered Whether the chosen cell was marked registered (`CellInfo.isRegistered`).
  */
 data class RfMetrics(
     val rsrp: Double,
@@ -21,47 +34,261 @@ data class RfMetrics(
     val pci: Int?,
     val band: String,
     val networkType: String,
-    val operator: String
+    val operator: String,
+    val cellInfoTimestampMs: Long? = null,
+    val wasRefreshed: Boolean = false,
+    val isRegistered: Boolean? = null
 )
+
+/**
+ * Lightweight, non-personal diagnostic counters for cell-info freshness.
+ */
+data class CollectionStats(
+    val refreshedCount: Long,
+    val fallbackCount: Long,
+    val identicalConsecutiveCount: Long
+)
+
+/**
+ * Abstraction over Android TelephonyManager so JVM unit tests can exercise
+ * requestCellInfoUpdate success, timeout, error, and legacy-API fallback paths.
+ */
+interface CellInfoSource {
+    val sdkInt: Int
+    fun getOperatorName(): String
+    fun getAllCellMetrics(operatorName: String): List<RfMetrics>
+    fun requestCellInfoUpdate(
+        executor: Executor,
+        operatorName: String,
+        onSuccess: (List<RfMetrics>) -> Unit,
+        onError: (Int, Throwable?) -> Unit
+    )
+}
 
 /**
  * Reads LTE / NR cell signal metrics from the system TelephonyManager.
  *
- * Prioritises the registered (serving) cell, falls back to the
- * strongest visible cell, and clamps RSRP to the 3GPP-defined range
- * [-140, -40] dBm.
+ * On API 29+, requests a fresh snapshot via `requestCellInfoUpdate()` with a short
+ * timeout (default 650 ms) and an overlap guard so the 1 Hz recording loop never blocks
+ * or stacks modem requests. Falls back to `allCellInfo` on older APIs, timeout, error,
+ * or when an update is already in flight.
  */
-class TelephonyCollector(context: Context) {
+class TelephonyCollector internal constructor(
+    private val source: CellInfoSource,
+    private val refreshTimeoutMs: Long = DEFAULT_REFRESH_TIMEOUT_MS,
+    private val executor: Executor = Executors.newSingleThreadExecutor(),
+    private val logFn: (String) -> Unit = { msg -> Log.i(TAG, msg) },
+    private val clockMs: () -> Long = { System.currentTimeMillis() }
+) {
 
-    private val telephonyManager =
-        context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+    constructor(context: Context) : this(
+        source = AndroidCellInfoSource(
+            context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        )
+    )
 
-    @SuppressLint("MissingPermission")
+    private val updateInFlight = AtomicBoolean(false)
+    @Volatile
+    private var inFlightStartedMs: Long = 0L
+
+    private val refreshedCount = AtomicLong(0L)
+    private val fallbackCount = AtomicLong(0L)
+    private val identicalConsecutiveCount = AtomicLong(0L)
+    private val totalSamples = AtomicLong(0L)
+
+    @Volatile
+    private var lastSignature: ReadingSignature? = null
+
+    private data class ReadingSignature(
+        val rsrp: Double,
+        val rsrq: Double?,
+        val sinr: Double?,
+        val cellId: String,
+        val pci: Int?,
+        val band: String,
+        val networkType: String
+    )
+
+    fun stats(): CollectionStats = CollectionStats(
+        refreshedCount = refreshedCount.get(),
+        fallbackCount = fallbackCount.get(),
+        identicalConsecutiveCount = identicalConsecutiveCount.get()
+    )
+
     fun collect(): RfMetrics? {
-        val operatorName = telephonyManager.networkOperatorName.ifBlank {
-            telephonyManager.simOperatorName.ifBlank { "Unknown" }
+        val operatorName = source.getOperatorName()
+        val nowMs = clockMs()
+
+        // Clear stale in-flight flag if an OEM driver never invokes the callback.
+        if (updateInFlight.get() && nowMs - inFlightStartedMs > STALE_IN_FLIGHT_MS) {
+            updateInFlight.set(false)
         }
 
-        val cells: List<CellInfo> = try {
-            telephonyManager.allCellInfo ?: emptyList()
+        if (source.sdkInt >= Build.VERSION_CODES.Q && updateInFlight.compareAndSet(false, true)) {
+            inFlightStartedMs = nowMs
+            val latch = CountDownLatch(1)
+            val refreshedCandidates = AtomicReference<List<RfMetrics>?>(null)
+            val callbackSucceeded = AtomicBoolean(false)
+
+            try {
+                source.requestCellInfoUpdate(
+                    executor = executor,
+                    operatorName = operatorName,
+                    onSuccess = { metrics ->
+                        refreshedCandidates.set(metrics)
+                        callbackSucceeded.set(true)
+                        updateInFlight.set(false)
+                        latch.countDown()
+                    },
+                    onError = { _, _ ->
+                        updateInFlight.set(false)
+                        latch.countDown()
+                    }
+                )
+            } catch (_: SecurityException) {
+                updateInFlight.set(false)
+                return null
+            } catch (_: Throwable) {
+                updateInFlight.set(false)
+                latch.countDown()
+            }
+
+            val completed = try {
+                latch.await(refreshTimeoutMs, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            }
+
+            if (completed && callbackSucceeded.get()) {
+                val chosen = selectPrimary(refreshedCandidates.get().orEmpty())
+                if (chosen != null) {
+                    val result = chosen.copy(wasRefreshed = true)
+                    refreshedCount.incrementAndGet()
+                    recordAndMaybeLog(result)
+                    return result
+                }
+            }
+        }
+
+        val fallbackCandidates = try {
+            source.getAllCellMetrics(operatorName)
         } catch (_: SecurityException) {
             return null
         }
 
-        if (cells.isEmpty()) return null
+        val chosen = selectPrimary(fallbackCandidates) ?: return null
+        val result = chosen.copy(wasRefreshed = false)
+        fallbackCount.incrementAndGet()
+        recordAndMaybeLog(result)
+        return result
+    }
 
-        val primary = cells.firstOrNull { it.isRegistered } ?: cells.first()
+    private fun selectPrimary(candidates: List<RfMetrics>): RfMetrics? {
+        if (candidates.isEmpty()) return null
+        return candidates.firstOrNull { it.isRegistered == true } ?: candidates.first()
+    }
 
-        return when (primary) {
-            is CellInfoLte -> extractLte(primary, operatorName)
+    private fun recordAndMaybeLog(metrics: RfMetrics) {
+        val sig = ReadingSignature(
+            rsrp = metrics.rsrp,
+            rsrq = metrics.rsrq,
+            sinr = metrics.sinr,
+            cellId = metrics.cellId,
+            pci = metrics.pci,
+            band = metrics.band,
+            networkType = metrics.networkType
+        )
+        val prev = lastSignature
+        if (prev != null && prev == sig) {
+            identicalConsecutiveCount.incrementAndGet()
+        }
+        lastSignature = sig
+
+        val count = totalSamples.incrementAndGet()
+        if (count % LOG_INTERVAL_SAMPLES == 0L) {
+            logFn(
+                "cell_info_stats total=$count refreshed=${refreshedCount.get()} " +
+                    "fallback=${fallbackCount.get()} identical_consecutive=${identicalConsecutiveCount.get()}"
+            )
+        }
+    }
+
+    companion object {
+        private const val TAG = "TelephonyCollector"
+        const val DEFAULT_REFRESH_TIMEOUT_MS = 650L
+        private const val STALE_IN_FLIGHT_MS = 5_000L
+        private const val LOG_INTERVAL_SAMPLES = 30L
+    }
+}
+
+private class AndroidCellInfoSource(
+    private val telephonyManager: TelephonyManager
+) : CellInfoSource {
+
+    override val sdkInt: Int
+        get() = Build.VERSION.SDK_INT
+
+    override fun getOperatorName(): String =
+        telephonyManager.networkOperatorName.ifBlank {
+            telephonyManager.simOperatorName.ifBlank { "Unknown" }
+        }
+
+    @SuppressLint("MissingPermission")
+    override fun getAllCellMetrics(operatorName: String): List<RfMetrics> {
+        val cells = telephonyManager.allCellInfo ?: emptyList()
+        return cells.mapNotNull { extractCell(it, operatorName) }
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun requestCellInfoUpdate(
+        executor: Executor,
+        operatorName: String,
+        onSuccess: (List<RfMetrics>) -> Unit,
+        onError: (Int, Throwable?) -> Unit
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            onError(-1, null)
+            return
+        }
+        telephonyManager.requestCellInfoUpdate(
+            executor,
+            object : TelephonyManager.CellInfoCallback() {
+                override fun onCellInfo(cellInfo: MutableList<CellInfo>) {
+                    onSuccess(cellInfo.mapNotNull { extractCell(it, operatorName) })
+                }
+
+                override fun onError(errorCode: Int, detail: Throwable?) {
+                    onError(errorCode, detail)
+                }
+            }
+        )
+    }
+
+    private fun extractCell(cell: CellInfo, operatorName: String): RfMetrics? {
+        val tsMs = extractTimestampMs(cell)
+        val registered = cell.isRegistered
+        val base = when (cell) {
+            is CellInfoLte -> extractLte(cell, operatorName)
             else -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && primary is CellInfoNr) {
-                    extractNr(primary, operatorName)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && cell is CellInfoNr) {
+                    extractNr(cell, operatorName)
                 } else {
-                    extractGeneric(primary, operatorName)
+                    extractGeneric(cell, operatorName)
                 }
             }
         }
+        return base?.copy(cellInfoTimestampMs = tsMs, isRegistered = registered)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractTimestampMs(cell: CellInfo): Long? {
+        val ms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            cell.timestampMillis
+        } else {
+            cell.timeStamp / 1_000_000L
+        }
+        return ms.takeIf { it > 0L }
     }
 
     // ---- LTE extraction ----
@@ -102,8 +329,8 @@ class TelephonyCollector(context: Context) {
             return null
         }
         val rsrp = rawRsrp.toDouble()
-        val rsrq = signal?.ssRsrq?.takeUnless { it == CellInfo.UNAVAILABLE }?.toDouble()
-        val sinr = signal?.ssSinr?.takeUnless { it == CellInfo.UNAVAILABLE }?.toDouble()
+        val rsrq = signal.ssRsrq.takeUnless { it == CellInfo.UNAVAILABLE }?.toDouble()
+        val sinr = signal.ssSinr.takeUnless { it == CellInfo.UNAVAILABLE }?.toDouble()
 
         val nci = identity?.nci
             ?.takeIf { it != CellInfo.UNAVAILABLE.toLong() }
